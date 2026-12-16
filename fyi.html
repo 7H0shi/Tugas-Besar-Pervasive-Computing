@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FYI: kenapa batas ini untuk buku</title>
+<style>
+:root{--bg:#F5F6F8;--ink:#1A2230;--mute:#566274;--line:#C9D0DA;--err:#B3261E;--ok:#1F6B4A;--wn:#8F5600;--ha:#1B67A8;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1318;--ink:#ECEFF3;--mute:#9AA6B6;--line:#2B3441;--err:#FF9A90;--ok:#7FD6AE;--wn:#F2C54F;--ha:#72BBF4;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1318;--ink:#ECEFF3;--mute:#9AA6B6;--line:#2B3441;--err:#FF9A90;--ok:#7FD6AE;--wn:#F2C54F;--ha:#72BBF4;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.65 system-ui,-apple-system,sans-serif}
+a{color:var(--ha);cursor:pointer}
+:focus-visible{outline:3px solid var(--ha);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;max-width:760px;margin:0 auto;padding:20px 20px 0}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:600 14px system-ui,-apple-system,sans-serif;color:var(--ink);background:transparent;border:0;padding:8px 14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+main{max-width:760px;margin:0 auto;padding:12px 20px 60px}
+h1{font:800 clamp(30px,6vw,46px)/1.05 system-ui,-apple-system,sans-serif;margin:18px 0 14px}
+h2{font:700 26px/1.2 system-ui,-apple-system,sans-serif;margin:44px 0 10px}
+h3{font:700 18px/1.3 system-ui,-apple-system,sans-serif;margin:0 0 4px}
+p{margin:0 0 12px}
+.lead{font-size:19px;color:var(--mute)}
+.lim{width:100%;border-collapse:collapse;margin:10px 0 6px;font-size:16px}
+.lim th,.lim td{text-align:left;padding:10px 12px 10px 0;border-top:1px solid var(--line);vertical-align:top}
+.lim th{font-weight:700;width:28%}
+.combo{border-left:6px solid var(--line);padding:2px 0 2px 16px;margin:18px 0}
+.combo.ok{border-color:var(--ok)}.combo.wn{border-color:var(--wn)}.combo.bad{border-color:var(--err)}
+.st{font-weight:800;margin-right:6px}
+.ok .st{color:var(--ok)}.wn .st{color:var(--wn)}.bad .st{color:var(--err)}
+.do{color:var(--mute);font-size:16px}
+ol,code{font-size:16px}
+ol{padding-left:22px;margin:0 0 12px}
+.note{border:1px solid var(--line);padding:12px 16px;margin:16px 0;color:var(--mute);font-size:16px}
+ul.src{padding-left:20px;margin:8px 0}
+.grp{font-weight:700;margin:26px 0 0;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="/">Kembali ke monitor</a>
+  <div class="seg" role="group" aria-label="Tema tampilan">
+    <button data-th="auto" aria-pressed="true">Otomatis</button>
+    <button data-th="light" aria-pressed="false">Terang</button>
+    <button data-th="dark" aria-pressed="false">Gelap</button>
+  </div>
+</div>
+<main>
+<h1>Kenapa batas ini untuk buku</h1>
+<p class="lead">Buku kertas rusak pelan-pelan karena tiga hal: kelembapan udara, suhu, dan cahaya. Monitor ini mengawasi ketiganya dan memakai batas tetap yang mengacu pada panduan <a href="https://guides.loc.gov/preserving-your-books/storing">Preserving Your Books</a> dari Library of Congress (LoC).</p>
+
+<h2>Batas yang dipakai</h2>
+<table class="lim">
+  <tr><th>Suhu</th><td>Ideal sampai <b>21 °C</b> (LoC). Dapat diterima sampai <b>24 °C</b>. Di atas 24 °C status <b>Waspada</b>.</td></tr>
+  <tr><th>Kelembapan</th><td>Sesuai <b>30–55 %</b>. Waspada di 55–60 %. <b>Bahaya</b> di bawah 30 % atau di atas 60 % (histeresis 2 %).</td></tr>
+  <tr><th>Cahaya</th><td>Aman sampai sekitar <b>50 lux</b>. Waspada di 50–300 lux. <b>Bahaya</b> di atas 300 lux. Di dashboard, angka ini dibaca dalam persen skala logaritmik setelah dikalibrasi.</td></tr>
+</table>
+<p class="do">LoC menyebut suhu sejuk (70 °F atau lebih rendah) dan kelembapan 30–55 %, serta menyatakan di atas 60 % berisiko jamur dan melengkung, sedangkan di bawah sekitar 30 % bisa melengkung karena menyusut. Batas atas suhu 24 °C dan batas cahaya dalam lux dijelaskan di bagian masing-masing di bawah.</p>
+
+<h2>Kenapa kelembapan paling sering jadi masalah</h2>
+<p><b>Terlalu kering.</b> Kertas, kulit, kain sampul, dan perekat jilid mengandung air. Saat udara terlalu kering, bahan itu melepas air dan menyusut. Akibatnya sampul melengkung, jilid tegang, kertas menjadi getas, dan kulit mudah retak.</p>
+<p><b>Terlalu lembap.</b> Bahan buku menyerap uap air dan mengembang, halaman bergelombang, dan di atas sekitar 60 % jamur mulai berisiko tumbuh. Jamur meninggalkan noda dan bau apek, dan sulit dihilangkan sepenuhnya. Debu yang menempel ikut menyerap kelembapan dan menarik hama, sehingga memperburuk keadaan.</p>
+<p><b>Berubah-ubah.</b> Buku terus menyerap dan melepas uap air mengikuti udara. Ayunan yang sering membuat bahan mengembang lalu menyusut berulang kali, dan jilid lama-lama kelelahan. Karena itu LoC juga meminta menghindari ayunan suhu atau kelembapan yang ekstrem. Grafik di monitor membantu melihat ayunan semacam itu, tetapi monitor belum membunyikan peringatan khusus untuk perubahan cepat.</p>
+
+<h2>Kenapa suhu penting</h2>
+<p>Panas mempercepat reaksi kimia yang menguraikan kertas, kulit, dan perekat, jadi buku menua lebih cepat. LoC mencatat suhu dan kelembapan tinggi mempercepat kerusakan bahan koleksi seperti kertas, perkamen, dan kulit. Suhu dingin sendiri tidak merugikan buku, tetapi suhu dan kelembapan saling terkait: udara yang lebih dingin menampung lebih sedikit uap, sehingga kelembapan relatif ikut berubah saat suhu berubah.</p>
+
+<h2>Kenapa batas atas suhu 24 °C</h2>
+<p>LoC menyebut 21 °C (70 °F) atau lebih rendah. Literatur perpustakaan di Indonesia umumnya menyebut ruang koleksi 20–24 °C dengan kelembapan 45–60 %, sementara rujukan lain menyebut 19–23 °C dan 40–50 %. Semuanya mengandaikan AC. Karena itu monitor memakai dua tingkat: sampai 21 °C ideal, 21–24 °C dapat diterima, dan di atas 24 °C status Waspada.</p>
+<p class="do">Tidak ditemukan satu standar Indonesia yang mengikat untuk rak buku di rumah. Angka Indonesia di atas berasal dari makalah yang mengutip literatur lain, bukan dari teks SNI.</p>
+
+<h2>Kombinasi suhu dan kelembapan</h2>
+<p class="grp">Suhu sampai 24 °C</p>
+<div class="combo bad"><h3><span class="st">Bahaya</span>Terlalu kering</h3>
+<p>Suhu aman tidak menolong, karena masalahnya kurang air di dalam bahan. Kertas dan kulit menyusut dan mengering, sampul melengkung, jilid dan kulit berisiko retak.</p>
+<p class="do">Naikkan kelembapan pelan-pelan, bukan sekaligus. Jauhkan rak dari embusan AC, kipas, dan ventilasi yang mengeringkan udara.</p></div>
+<div class="combo ok"><h3><span class="st">Sesuai</span>Kondisi ideal</h3>
+<p>Penuaan kimia berjalan lambat, tidak ada tekanan penyusutan atau pengembangan, dan jamur tidak punya cukup air untuk tumbuh. Targetnya menjaga kondisi ini tetap stabil.</p></div>
+<div class="combo wn"><h3><span class="st">Waspada</span>Agak lembap (55–60 %)</h3>
+<p>Belum sampai ambang jamur dari LoC, tetapi sudah di atas batas aman dan makin dekat. Kalau bertahan berhari-hari, risiko jamur dan serangga kecil pemakan kertas naik.</p>
+<p class="do">Turunkan kelembapan sebelum menembus 60 %. Perbaiki sirkulasi udara dan periksa sumber lembap di sekitar rak.</p></div>
+<div class="combo bad"><h3><span class="st">Bahaya</span>Terlalu lembap (di atas 60 %)</h3>
+<p>Suhu sejuk sedikit memperlambat kerusakan, tetapi tidak mencegah jamur dan melengkungnya halaman akibat bahan yang menyerap air. Ini kondisi yang paling cepat merusak buku.</p>
+<p class="do">Periksa buku dari tanda jamur dan bau apek. Turunkan kelembapan dengan AC, dehumidifier, atau pindahkan rak dari area lembap.</p></div>
+
+<p class="grp">Suhu di atas 24 °C</p>
+<div class="combo bad"><h3><span class="st">Bahaya</span>Panas dan terlalu kering</h3>
+<p>Panas mempercepat penguraian kimia, sedangkan udara kering membuat bahan menyusut dan getas. Perekat dan kulit paling rentan, dan buku bisa retak saat dibuka.</p>
+<p class="do">Pindahkan rak dari sumber panas, sinar matahari, dan embusan AC langsung, lalu naikkan kelembapan pelan-pelan.</p></div>
+<div class="combo wn"><h3><span class="st">Waspada</span>Panas, kelembapan sesuai</h3>
+<p>Kerusakan fisik jarang terjadi, tetapi penuaan kimia lebih cepat dari seharusnya. Ini kondisi yang paling umum di rumah tanpa AC di daerah tropis. Dampaknya pelan, jadi yang terpenting menjaga kelembapan tetap di zona aman dan suhu stabil.</p></div>
+<div class="combo wn"><h3><span class="st">Waspada ganda</span>Panas dan agak lembap (55–60 %)</h3>
+<p>Dua faktor memburuk bersamaan: penuaan kimia dipercepat panas, dan kelembapan sudah mendekati ambang jamur. Hama kecil juga lebih aktif di udara hangat dan lembap.</p>
+<p class="do">Utamakan menurunkan kelembapan, karena itu yang paling cepat jadi masalah.</p></div>
+<div class="combo bad"><h3><span class="st">Bahaya</span>Panas dan terlalu lembap (di atas 60 %)</h3>
+<p>Kombinasi terburuk. LoC menyebut suhu hangat berkepanjangan bersama kelembapan tinggi sebagai faktor kritis. Jamur dan serangga mudah berkembang, bahan menyerap air, dan penuaan kimia berjalan paling cepat.</p>
+<p class="do">Tindak sekarang: sirkulasikan udara, turunkan kelembapan, periksa buku dari jamur, dan pisahkan buku yang sudah berjamur supaya tidak menular ke yang lain.</p></div>
+
+<h2>Cahaya</h2>
+<p>Cahaya memicu reaksi kimia pada kertas dan tinta: kertas menguning dan getas, warna memudar. LoC mencatat kerusakan ini bersifat kumulatif, jadi yang berbahaya bukan hanya seberapa terang, tetapi juga berapa lama buku terkena cahaya.</p>
+<table class="lim">
+  <tr><th>Aman</th><td>Sampai sekitar 50 lux. Ini batas maksimum yang dianjurkan untuk bahan berbasis kertas, dan juga angka yang dipakai panduan desain perpustakaan untuk ruang penyimpanan.</td></tr>
+  <tr><th>Waspada</th><td>50–300 lux. Cukup untuk membaca, tetapi bukan untuk disinari terus-menerus.</td></tr>
+  <tr><th>Bahaya</th><td>Di atas 300 lux, yaitu di atas tingkat ruang pemakaian perpustakaan. Sinar matahari langsung sekitar 30.000 lux.</td></tr>
+</table>
+<p>Sebagai gambaran, 50 lux setara lampu ruang tamu di malam hari, dan lampu kantor sekitar 400 lux. Kerusakan sebanding dengan terang dikali lama paparan: 50 lux selama 10 jam sehari mencapai 50.000 lux-jam dalam 100 hari, sedangkan pada 100 lux batas yang sama tercapai dalam 50 hari. Pedoman museum bahkan menyarankan penyimpanan tanpa cahaya sama sekali.</p>
+<p><b>Sinar UV</b> paling merusak. Pedoman menyebut UV di bawah 75 µW/lumen. Cara paling mudah: hindari sinar matahari langsung dan pasang film penyaring UV pada jendela. LoC juga menyarankan mematikan lampu saat ruang penyimpanan tidak dipakai dan menyimpan buku berharga di kotak yang kedap cahaya.</p>
+<p class="do">Angka-angka ini berasal dari pedoman pameran dan penyimpanan koleksi di lembaga. Untuk rak buku di rumah, 50 lux sangat ketat, itu sebabnya ada tingkat Waspada sebelum Bahaya.</p>
+<h3>Menyetel dashboard ke lux</h3>
+<p>Sensor LDR membaca terang-gelap relatif, bukan lux, jadi perlu dikalibrasi sekali:</p>
+<ol>
+  <li>Pasang aplikasi lux meter di HP (akurasinya kasar, tetapi cukup).</li>
+  <li>Taruh HP di rak, atur cahaya sampai terbaca 50 lux, lalu catat persen cahaya di dashboard. Isi angka itu ke <code>LDR_PERSEN_50LUX</code> di kode ESP32.</li>
+  <li>Ulangi untuk 300 lux dan isi <code>LDR_PERSEN_300LUX</code>.</li>
+  <li>Ubah <code>LDR_TERKALIBRASI</code> menjadi <code>true</code>, lalu upload.</li>
+</ol>
+
+<h2>Catatan untuk iklim tropis</h2>
+<p>Standar suhu dan kelembapan umumnya disusun untuk iklim sedang dan bisa sulit dicapai di daerah tropis, seperti dicatat tutorial preservasi dari Cornell. Di rumah tanpa AC, status suhu kemungkinan sering Waspada. Itu wajar. Yang paling cepat membahayakan buku di iklim lembap biasanya kelembapan, jadi jaga kelembapan tetap di zona aman dan stabil, jauhkan buku dari cahaya, lalu turunkan suhu bila memungkinkan.</p>
+<ul>
+  <li>Hindari menyimpan buku berharga di loteng, ruang bawah tanah, atau garasi.</li>
+  <li>Jauhi radiator, ventilasi, dan sumber panas.</li>
+  <li>Bersihkan debu secara rutin dengan pengebut debu tanpa pewangi.</li>
+</ul>
+
+<div class="note">Angka batas berasal dari panduan LoC. Penjelasan cara kerjanya (menyusut, mengembang, jamur, penuaan kimia) adalah pengetahuan umum konservasi buku. Ini panduan untuk koleksi pribadi, bukan pengganti saran konservator untuk buku langka atau bernilai tinggi.</div>
+
+<h2>Sumber</h2>
+<ul class="src">
+  <li><a href="https://guides.loc.gov/preserving-your-books/storing">Storing Your Books</a> dan <a href="https://guides.loc.gov/preserving-your-books/introduction">Introduction</a>, Library of Congress</li>
+  <li><a href="https://loc.gov/preservation/about/faqs/books.html">FAQ Buku</a>, Library of Congress Preservation</li>
+  <li><a href="https://loc.gov/preservation/scientists/projects/environ_monitor.html">Environmental Monitoring</a>, Library of Congress Preservation</li>
+  <li><a href="https://www.loc.gov/preservation/care/light.html">Lighting of Library Materials</a>, Library of Congress Preservation</li>
+  <li><a href="https://www.nedcc.org/free-resources/preservation-leaflets/2.-the-environment/2.5-protecting-paper-and-book-collections-during-exhibition">Leaflet 2.5, Protecting Paper and Book Collections During Exhibition</a>, NEDCC</li>
+  <li><a href="https://guides.library.yale.edu/pc/environmental">Environmental conditions</a>, Yale University Library</li>
+  <li><a href="https://journals.ala.org/lrts/article/download/5225/6349">Kajian tingkat cahaya di perpustakaan</a>, Library Resources &amp; Technical Services (ALA)</li>
+  <li><a href="https://ejournal.unp.ac.id/index.php/iipk/article/download/8148/6231">Jurnal UNP (rujukan suhu dan kelembapan perpustakaan di Indonesia)</a></li>
+  <li><a href="https://core.ac.uk/download/350213407.pdf">Studi suhu dan kelembapan ruang koleksi (core.ac.uk)</a></li>
+  <li><a href="https://chinapreservationtutorial.library.cornell.edu/content/climate-control">Climate Control</a>, Cornell University Library</li>
+</ul>
+</main>
+<script>
+function applyTheme(t){
+  const r=document.documentElement;
+  if(t==='auto')r.removeAttribute('data-theme'); else r.setAttribute('data-theme',t);
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===t));
+  try{localStorage.setItem('tema',t)}catch(e){}
+}
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>applyTheme(b.dataset.th)));
+try{const t=localStorage.getItem('tema'); if(t)applyTheme(t);}catch(e){}
+</script>
+</body>
+</html>
