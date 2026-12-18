@@ -1,155 +1,285 @@
 <!DOCTYPE html>
+<!-- Elemen akar HTML dengan bahasa dokumen disetel ke bahasa Indonesia -->
 <html lang="id">
+<!-- Bagian kepala dokumen berisi metadata, judul tab, dan aturan gaya CSS -->
 <head>
+<!-- Menetapkan pengodean karakter UTF-8 agar semua simbol dan huruf tampil benar -->
 <meta charset="utf-8">
+<!-- Mengatur skala layar responsif agar pas di perangkat seluler maupun desktop -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Menetapkan judul halaman yang tampil pada tab browser -->
 <title>FYI: kenapa batas ini untuk buku</title>
+<!-- Blok CSS internal untuk mengatur tema warna, tipografi, dan tata letak halaman -->
 <style>
+/* Mendefinisikan variabel warna tema terang default, skema warna, box-sizing, dan jarak aman layar */
 :root{--bg:#F5F6F8;--ink:#1A2230;--mute:#566274;--line:#C9D0DA;--err:#B3261E;--ok:#1F6B4A;--wn:#8F5600;--ha:#1B67A8;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* Mengaktifkan variabel warna tema gelap otomatis mengikuti sistem jika pengguna tidak memilih tema terang */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1318;--ink:#ECEFF3;--mute:#9AA6B6;--line:#2B3441;--err:#FF9A90;--ok:#7FD6AE;--wn:#F2C54F;--ha:#72BBF4;color-scheme:dark}}
+/* Memaksa variabel warna tema gelap saat pengguna memilih mode gelap secara manual */
 :root[data-theme="dark"]{--bg:#0F1318;--ink:#ECEFF3;--mute:#9AA6B6;--line:#2B3441;--err:#FF9A90;--ok:#7FD6AE;--wn:#F2C54F;--ha:#72BBF4;color-scheme:dark}
+/* Memberi jarak gulir atas agar elemen tidak tertutup area notch atau bilah status */
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
+/* Mengatur seluruh elemen agar perhitungan lebar dan tinggi mencakup padding dan border */
 *{box-sizing:border-box}
+/* Menghapus margin bawaan body serta mengatur warna latar, warna teks, dan font utama */
 body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.65 system-ui,-apple-system,sans-serif}
+/* Memberi warna tautan sesuai aksen tema dan menampilkan kursor pointer */
 a{color:var(--ha);cursor:pointer}
+/* Menampilkan garis tepi fokus yang jelas saat elemen dipilih lewat navigasi keyboard */
 :focus-visible{outline:3px solid var(--ha);outline-offset:2px}
+/* Mengatur bilah navigasi atas memakai flexbox yang terpusat dengan lebar maksimal 760px */
 .top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;max-width:760px;margin:0 auto;padding:20px 20px 0}
+/* Membuat wadah tombol pemilih tema berbentuk grup berbingkai dengan sudut membulat */
 .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+/* Mengatur tampilan dasar tombol di dalam pemilih tema */
 .seg button{font:600 14px system-ui,-apple-system,sans-serif;color:var(--ink);background:transparent;border:0;padding:8px 14px;cursor:pointer}
+/* Menyorot tombol tema yang sedang aktif dengan membalik warna latar dan teks */
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+/* Membatasi lebar konten utama hingga 760px agar mudah dibaca dengan jarak bawah 60px */
 main{max-width:760px;margin:0 auto;padding:12px 20px 60px}
+/* Mengatur ukuran huruf judul utama secara responsif memakai clamp serta margin atas-bawah */
 h1{font:800 clamp(30px,6vw,46px)/1.05 system-ui,-apple-system,sans-serif;margin:18px 0 14px}
+/* Mengatur ukuran huruf dan jarak atas-bawah untuk judul bagian tingkat dua */
 h2{font:700 26px/1.2 system-ui,-apple-system,sans-serif;margin:44px 0 10px}
+/* Mengatur ukuran huruf dan jarak bawah untuk subjudul tingkat tiga */
 h3{font:700 18px/1.3 system-ui,-apple-system,sans-serif;margin:0 0 4px}
+/* Memberi jarak bawah 12px pada setiap paragraf */
 p{margin:0 0 12px}
+/* Memperbesar dan meredupkan warna teks paragraf pengantar */
 .lead{font-size:19px;color:var(--mute)}
+/* Mengatur tabel daftar batas nilai agar selebar wadah dengan garis sel menyatu */
 .lim{width:100%;border-collapse:collapse;margin:10px 0 6px;font-size:16px}
+/* Mengatur perataan teks kiri-atas, jarak dalam, dan garis pemisah atas pada sel tabel */
 .lim th,.lim td{text-align:left;padding:10px 12px 10px 0;border-top:1px solid var(--line);vertical-align:top}
+/* Menebalkan kolom judul parameter tabel dan menetapkan lebarnya 28% */
 .lim th{font-weight:700;width:28%}
+/* Membuat blok kombinasi kondisi dengan garis penanda tebal di sisi kiri */
 .combo{border-left:6px solid var(--line);padding:2px 0 2px 16px;margin:18px 0}
+/* Mewarnai garis kiri blok kombinasi sesuai status sesuai, waspada, atau bahaya */
 .combo.ok{border-color:var(--ok)}.combo.wn{border-color:var(--wn)}.combo.bad{border-color:var(--err)}
+/* Menebalkan teks label status dan memberi jarak kanan 6px */
 .st{font-weight:800;margin-right:6px}
+/* Mewarnai label status sesuai kategori aman, waspada, atau bahaya */
 .ok .st{color:var(--ok)}.wn .st{color:var(--wn)}.bad .st{color:var(--err)}
+/* Mengatur gaya teks catatan atau saran tindakan dengan warna lebih redup */
 .do{color:var(--mute);font-size:16px}
+/* Menyamakan ukuran font daftar bernomor dan elemen kode sebaris */
 ol,code{font-size:16px}
+/* Mengatur lekukan kiri dan jarak bawah pada daftar bernomor */
 ol{padding-left:22px;margin:0 0 12px}
+/* Membuat kotak catatan penafian berbingkai tipis dengan warna teks redup */
 .note{border:1px solid var(--line);padding:12px 16px;margin:16px 0;color:var(--mute);font-size:16px}
+/* Mengatur lekukan kiri dan jarak atas-bawah daftar tautan sumber */
 ul.src{padding-left:20px;margin:8px 0}
+/* Mengatur gaya label pengelompokan rentang suhu pada bagian kombinasi */
 .grp{font-weight:700;margin:26px 0 0;color:var(--mute)}
 </style>
 </head>
+<!-- Awal isi halaman yang ditampilkan kepada pengguna -->
 <body>
+<!-- Bilah atas berisi tautan kembali ke dashboard dan tombol pengatur tema -->
 <div class="top">
+  <!-- Tautan untuk kembali ke halaman utama monitor -->
   <a href="/">Kembali ke monitor</a>
+  <!-- Grup tombol pemilih tema tampilan dengan atribut aksesibilitas -->
   <div class="seg" role="group" aria-label="Tema tampilan">
+    <!-- Tombol untuk memilih tema otomatis mengikuti sistem -->
     <button data-th="auto" aria-pressed="true">Otomatis</button>
+    <!-- Tombol untuk mengaktifkan tema terang secara manual -->
     <button data-th="light" aria-pressed="false">Terang</button>
+    <!-- Tombol untuk mengaktifkan tema gelap secara manual -->
     <button data-th="dark" aria-pressed="false">Gelap</button>
   </div>
 </div>
+<!-- Wadah utama artikel penjelasan batas lingkungan buku -->
 <main>
+<!-- Judul utama halaman -->
 <h1>Kenapa batas ini untuk buku</h1>
+<!-- Paragraf pengantar mengenai tiga faktor perusak buku dan acuan panduan LoC -->
 <p class="lead">Buku kertas rusak pelan-pelan karena tiga hal: kelembapan udara, suhu, dan cahaya. Monitor ini mengawasi ketiganya dan memakai batas tetap yang mengacu pada panduan <a href="https://guides.loc.gov/preserving-your-books/storing">Preserving Your Books</a> dari Library of Congress (LoC).</p>
 
+<!-- Subjudul bagian ringkasan ambang batas yang digunakan monitor -->
 <h2>Batas yang dipakai</h2>
+<!-- Tabel ringkasan ambang batas suhu, kelembapan, dan cahaya -->
 <table class="lim">
+  <!-- Baris batas parameter suhu -->
   <tr><th>Suhu</th><td>Ideal sampai <b>21 °C</b> (LoC). Dapat diterima sampai <b>24 °C</b>. Di atas 24 °C status <b>Waspada</b>.</td></tr>
+  <!-- Baris batas parameter kelembapan beserta histeresis -->
   <tr><th>Kelembapan</th><td>Sesuai <b>30–55 %</b>. Waspada di 55–60 %. <b>Bahaya</b> di bawah 30 % atau di atas 60 % (histeresis 2 %).</td></tr>
+  <!-- Baris batas parameter cahaya dalam lux dan pemetaannya ke dashboard -->
   <tr><th>Cahaya</th><td>Aman sampai sekitar <b>50 lux</b>. Waspada di 50–300 lux. <b>Bahaya</b> di atas 300 lux. Di dashboard, angka ini dibaca dalam persen skala logaritmik setelah dikalibrasi.</td></tr>
 </table>
+<!-- Paragraf catatan tambahan tentang sumber angka batas LoC -->
 <p class="do">LoC menyebut suhu sejuk (70 °F atau lebih rendah) dan kelembapan 30–55 %, serta menyatakan di atas 60 % berisiko jamur dan melengkung, sedangkan di bawah sekitar 30 % bisa melengkung karena menyusut. Batas atas suhu 24 °C dan batas cahaya dalam lux dijelaskan di bagian masing-masing di bawah.</p>
 
+<!-- Subjudul penjelasan dampak kelembapan terhadap buku -->
 <h2>Kenapa kelembapan paling sering jadi masalah</h2>
+<!-- Paragraf dampak udara terlalu kering pada bahan buku -->
 <p><b>Terlalu kering.</b> Kertas, kulit, kain sampul, dan perekat jilid mengandung air. Saat udara terlalu kering, bahan itu melepas air dan menyusut. Akibatnya sampul melengkung, jilid tegang, kertas menjadi getas, dan kulit mudah retak.</p>
+<!-- Paragraf dampak udara terlalu lembap dan risiko tumbuhnya jamur -->
 <p><b>Terlalu lembap.</b> Bahan buku menyerap uap air dan mengembang, halaman bergelombang, dan di atas sekitar 60 % jamur mulai berisiko tumbuh. Jamur meninggalkan noda dan bau apek, dan sulit dihilangkan sepenuhnya. Debu yang menempel ikut menyerap kelembapan dan menarik hama, sehingga memperburuk keadaan.</p>
+<!-- Paragraf dampak fluktuasi kelembapan dan suhu yang cepat -->
 <p><b>Berubah-ubah.</b> Buku terus menyerap dan melepas uap air mengikuti udara. Ayunan yang sering membuat bahan mengembang lalu menyusut berulang kali, dan jilid lama-lama kelelahan. Karena itu LoC juga meminta menghindari ayunan suhu atau kelembapan yang ekstrem. Grafik di monitor membantu melihat ayunan semacam itu, tetapi monitor belum membunyikan peringatan khusus untuk perubahan cepat.</p>
 
+<!-- Subjudul penjelasan peran suhu terhadap kerusakan kimia dan kelembapan relatif -->
 <h2>Kenapa suhu penting</h2>
+<!-- Paragraf pengaruh panas pada laju penuaan kimia dan kaitannya dengan kelembapan -->
 <p>Panas mempercepat reaksi kimia yang menguraikan kertas, kulit, dan perekat, jadi buku menua lebih cepat. LoC mencatat suhu dan kelembapan tinggi mempercepat kerusakan bahan koleksi seperti kertas, perkamen, dan kulit. Suhu dingin sendiri tidak merugikan buku, tetapi suhu dan kelembapan saling terkait: udara yang lebih dingin menampung lebih sedikit uap, sehingga kelembapan relatif ikut berubah saat suhu berubah.</p>
 
+<!-- Subjudul penjelasan penetapan batas atas suhu 24 derajat Celsius -->
 <h2>Kenapa batas atas suhu 24 °C</h2>
+<!-- Paragraf perbandingan rujukan suhu LoC dan literatur perpustakaan Indonesia -->
 <p>LoC menyebut 21 °C (70 °F) atau lebih rendah. Literatur perpustakaan di Indonesia umumnya menyebut ruang koleksi 20–24 °C dengan kelembapan 45–60 %, sementara rujukan lain menyebut 19–23 °C dan 40–50 %. Semuanya mengandaikan AC. Karena itu monitor memakai dua tingkat: sampai 21 °C ideal, 21–24 °C dapat diterima, dan di atas 24 °C status Waspada.</p>
+<!-- Paragraf klarifikasi bahwa angka rujukan Indonesia bukan berasal dari SNI -->
 <p class="do">Tidak ditemukan satu standar Indonesia yang mengikat untuk rak buku di rumah. Angka Indonesia di atas berasal dari makalah yang mengutip literatur lain, bukan dari teks SNI.</p>
 
+<!-- Subjudul bagian matriks kombinasi suhu dan kelembapan -->
 <h2>Kombinasi suhu dan kelembapan</h2>
+<!-- Label kelompok kondisi untuk suhu sampai 24 derajat Celsius -->
 <p class="grp">Suhu sampai 24 °C</p>
+<!-- Kartu status bahaya: suhu sejuk tetapi udara terlalu kering -->
 <div class="combo bad"><h3><span class="st">Bahaya</span>Terlalu kering</h3>
+<!-- Penjelasan dampak penyusutan bahan saat terlalu kering -->
 <p>Suhu aman tidak menolong, karena masalahnya kurang air di dalam bahan. Kertas dan kulit menyusut dan mengering, sampul melengkung, jilid dan kulit berisiko retak.</p>
+<!-- Saran tindakan penanganan udara terlalu kering -->
 <p class="do">Naikkan kelembapan pelan-pelan, bukan sekaligus. Jauhkan rak dari embusan AC, kipas, dan ventilasi yang mengeringkan udara.</p></div>
+<!-- Kartu status sesuai: suhu aman dan kelembapan ideal -->
 <div class="combo ok"><h3><span class="st">Sesuai</span>Kondisi ideal</h3>
+<!-- Penjelasan kondisi optimal untuk menjaga keawetan buku -->
 <p>Penuaan kimia berjalan lambat, tidak ada tekanan penyusutan atau pengembangan, dan jamur tidak punya cukup air untuk tumbuh. Targetnya menjaga kondisi ini tetap stabil.</p></div>
+<!-- Kartu status waspada: suhu aman namun kelembapan mulai tinggi -->
 <div class="combo wn"><h3><span class="st">Waspada</span>Agak lembap (55–60 %)</h3>
+<!-- Penjelasan risiko mendekati ambang pertumbuhan jamur -->
 <p>Belum sampai ambang jamur dari LoC, tetapi sudah di atas batas aman dan makin dekat. Kalau bertahan berhari-hari, risiko jamur dan serangga kecil pemakan kertas naik.</p>
+<!-- Saran tindakan menurunkan kelembapan dan memperbaiki sirkulasi udara -->
 <p class="do">Turunkan kelembapan sebelum menembus 60 %. Perbaiki sirkulasi udara dan periksa sumber lembap di sekitar rak.</p></div>
+<!-- Kartu status bahaya: suhu sejuk tetapi kelembapan di atas 60% -->
 <div class="combo bad"><h3><span class="st">Bahaya</span>Terlalu lembap (di atas 60 %)</h3>
+<!-- Penjelasan risiko tinggi jamur dan kerusakan fisik akibat kelembapan berlebih -->
 <p>Suhu sejuk sedikit memperlambat kerusakan, tetapi tidak mencegah jamur dan melengkungnya halaman akibat bahan yang menyerap air. Ini kondisi yang paling cepat merusak buku.</p>
+<!-- Saran tindakan pemeriksaan jamur dan penurunan kelembapan -->
 <p class="do">Periksa buku dari tanda jamur dan bau apek. Turunkan kelembapan dengan AC, dehumidifier, atau pindahkan rak dari area lembap.</p></div>
 
+<!-- Label kelompok kondisi untuk suhu di atas 24 derajat Celsius -->
 <p class="grp">Suhu di atas 24 °C</p>
+<!-- Kartu status bahaya: suhu panas sekaligus terlalu kering -->
 <div class="combo bad"><h3><span class="st">Bahaya</span>Panas dan terlalu kering</h3>
+<!-- Penjelasan kerusakan ganda akibat panas dan udara kering -->
 <p>Panas mempercepat penguraian kimia, sedangkan udara kering membuat bahan menyusut dan getas. Perekat dan kulit paling rentan, dan buku bisa retak saat dibuka.</p>
+<!-- Saran tindakan memindahkan rak dan menaikkan kelembapan bertahap -->
 <p class="do">Pindahkan rak dari sumber panas, sinar matahari, dan embusan AC langsung, lalu naikkan kelembapan pelan-pelan.</p></div>
+<!-- Kartu status waspada: suhu panas dengan kelembapan masih aman -->
 <div class="combo wn"><h3><span class="st">Waspada</span>Panas, kelembapan sesuai</h3>
+<!-- Penjelasan dampak penuaan kimia yang lebih cepat di rumah tropis tanpa AC -->
 <p>Kerusakan fisik jarang terjadi, tetapi penuaan kimia lebih cepat dari seharusnya. Ini kondisi yang paling umum di rumah tanpa AC di daerah tropis. Dampaknya pelan, jadi yang terpenting menjaga kelembapan tetap di zona aman dan suhu stabil.</p></div>
+<!-- Kartu status waspada ganda: suhu panas sekaligus agak lembap -->
 <div class="combo wn"><h3><span class="st">Waspada ganda</span>Panas dan agak lembap (55–60 %)</h3>
+<!-- Penjelasan percepatan penuaan kimia, risiko jamur, dan aktivitas hama -->
 <p>Dua faktor memburuk bersamaan: penuaan kimia dipercepat panas, dan kelembapan sudah mendekati ambang jamur. Hama kecil juga lebih aktif di udara hangat dan lembap.</p>
+<!-- Saran memprioritaskan penurunan kelembapan terlebih dahulu -->
 <p class="do">Utamakan menurunkan kelembapan, karena itu yang paling cepat jadi masalah.</p></div>
+<!-- Kartu status bahaya: suhu panas disertai kelembapan tinggi -->
 <div class="combo bad"><h3><span class="st">Bahaya</span>Panas dan terlalu lembap (di atas 60 %)</h3>
+<!-- Penjelasan kombinasi terburuk yang memicu jamur, hama, dan pelapukan cepat -->
 <p>Kombinasi terburuk. LoC menyebut suhu hangat berkepanjangan bersama kelembapan tinggi sebagai faktor kritis. Jamur dan serangga mudah berkembang, bahan menyerap air, dan penuaan kimia berjalan paling cepat.</p>
+<!-- Saran tindakan darurat memisahkan buku berjamur dan menurunkan kelembapan -->
 <p class="do">Tindak sekarang: sirkulasikan udara, turunkan kelembapan, periksa buku dari jamur, dan pisahkan buku yang sudah berjamur supaya tidak menular ke yang lain.</p></div>
 
+<!-- Subjudul bagian penjelasan dampak paparan cahaya pada buku -->
 <h2>Cahaya</h2>
+<!-- Paragraf penjelasan kerusakan kumulatif akibat reaksi fotokimia pada kertas dan tinta -->
 <p>Cahaya memicu reaksi kimia pada kertas dan tinta: kertas menguning dan getas, warna memudar. LoC mencatat kerusakan ini bersifat kumulatif, jadi yang berbahaya bukan hanya seberapa terang, tetapi juga berapa lama buku terkena cahaya.</p>
+<!-- Tabel ambang batas intensitas cahaya aman, waspada, dan bahaya -->
 <table class="lim">
+  <!-- Baris batas cahaya aman sampai sekitar 50 lux -->
   <tr><th>Aman</th><td>Sampai sekitar 50 lux. Ini batas maksimum yang dianjurkan untuk bahan berbasis kertas, dan juga angka yang dipakai panduan desain perpustakaan untuk ruang penyimpanan.</td></tr>
+  <!-- Baris batas cahaya waspada antara 50 sampai 300 lux -->
   <tr><th>Waspada</th><td>50–300 lux. Cukup untuk membaca, tetapi bukan untuk disinari terus-menerus.</td></tr>
+  <!-- Baris batas cahaya bahaya di atas 300 lux -->
   <tr><th>Bahaya</th><td>Di atas 300 lux, yaitu di atas tingkat ruang pemakaian perpustakaan. Sinar matahari langsung sekitar 30.000 lux.</td></tr>
 </table>
+<!-- Paragraf analogi tingkat lux dan perhitungan kumulatif lux-jam -->
 <p>Sebagai gambaran, 50 lux setara lampu ruang tamu di malam hari, dan lampu kantor sekitar 400 lux. Kerusakan sebanding dengan terang dikali lama paparan: 50 lux selama 10 jam sehari mencapai 50.000 lux-jam dalam 100 hari, sedangkan pada 100 lux batas yang sama tercapai dalam 50 hari. Pedoman museum bahkan menyarankan penyimpanan tanpa cahaya sama sekali.</p>
+<!-- Paragraf penjelasan bahaya sinar UV dan langkah pencegahannya -->
 <p><b>Sinar UV</b> paling merusak. Pedoman menyebut UV di bawah 75 µW/lumen. Cara paling mudah: hindari sinar matahari langsung dan pasang film penyaring UV pada jendela. LoC juga menyarankan mematikan lampu saat ruang penyimpanan tidak dipakai dan menyimpan buku berharga di kotak yang kedap cahaya.</p>
+<!-- Paragraf catatan konteks ketatnya batas 50 lux untuk penggunaan rumahan -->
 <p class="do">Angka-angka ini berasal dari pedoman pameran dan penyimpanan koleksi di lembaga. Untuk rak buku di rumah, 50 lux sangat ketat, itu sebabnya ada tingkat Waspada sebelum Bahaya.</p>
+<!-- Subjudul langkah kalibrasi sensor LDR ke nilai lux pada dashboard -->
 <h3>Menyetel dashboard ke lux</h3>
+<!-- Paragraf pengantar alasan perlunya kalibrasi sensor LDR -->
 <p>Sensor LDR membaca terang-gelap relatif, bukan lux, jadi perlu dikalibrasi sekali:</p>
+<!-- Daftar langkah berurutan untuk mengkalibrasi batas 50 lux dan 300 lux -->
 <ol>
+  <!-- Langkah 1: memasang aplikasi pengukur lux di ponsel -->
   <li>Pasang aplikasi lux meter di HP (akurasinya kasar, tetapi cukup).</li>
+  <!-- Langkah 2: mengukur kondisi 50 lux dan memasukkan persentase ke LDR_PERSEN_50LUX -->
   <li>Taruh HP di rak, atur cahaya sampai terbaca 50 lux, lalu catat persen cahaya di dashboard. Isi angka itu ke <code>LDR_PERSEN_50LUX</code> di kode ESP32.</li>
+  <!-- Langkah 3: mengukur kondisi 300 lux dan memasukkan persentase ke LDR_PERSEN_300LUX -->
   <li>Ulangi untuk 300 lux dan isi <code>LDR_PERSEN_300LUX</code>.</li>
+  <!-- Langkah 4: mengaktifkan flag kalibrasi lalu mengunggah ulang kode ke ESP32 -->
   <li>Ubah <code>LDR_TERKALIBRASI</code> menjadi <code>true</code>, lalu upload.</li>
 </ol>
 
+<!-- Subjudul bagian catatan khusus penyimpanan buku di iklim tropis -->
 <h2>Catatan untuk iklim tropis</h2>
+<!-- Paragraf penjelasan prioritas pengendalian kelembapan di rumah tropis tanpa AC -->
 <p>Standar suhu dan kelembapan umumnya disusun untuk iklim sedang dan bisa sulit dicapai di daerah tropis, seperti dicatat tutorial preservasi dari Cornell. Di rumah tanpa AC, status suhu kemungkinan sering Waspada. Itu wajar. Yang paling cepat membahayakan buku di iklim lembap biasanya kelembapan, jadi jaga kelembapan tetap di zona aman dan stabil, jauhkan buku dari cahaya, lalu turunkan suhu bila memungkinkan.</p>
+<!-- Daftar poin tips tambahan penyimpanan dan perawatan rak buku -->
 <ul>
+  <!-- Tips menghindari area bersuhu dan kelembapan ekstrem -->
   <li>Hindari menyimpan buku berharga di loteng, ruang bawah tanah, atau garasi.</li>
+  <!-- Tips menjauhkan rak buku dari sumber panas dan aliran udara langsung -->
   <li>Jauhi radiator, ventilasi, dan sumber panas.</li>
+  <!-- Tips membersihkan debu secara berkala tanpa bahan berpewangi -->
   <li>Bersihkan debu secara rutin dengan pengebut debu tanpa pewangi.</li>
 </ul>
 
+<!-- Kotak catatan penafian mengenai cakupan panduan dan rujukan konservator -->
 <div class="note">Angka batas berasal dari panduan LoC. Penjelasan cara kerjanya (menyusut, mengembang, jamur, penuaan kimia) adalah pengetahuan umum konservasi buku. Ini panduan untuk koleksi pribadi, bukan pengganti saran konservator untuk buku langka atau bernilai tinggi.</div>
 
+<!-- Subjudul bagian daftar sumber rujukan -->
 <h2>Sumber</h2>
+<!-- Daftar tautan referensi ilmiah dan panduan preservasi perpustakaan -->
 <ul class="src">
+  <!-- Sumber 1: Panduan Storing Your Books dan Introduction dari Library of Congress -->
   <li><a href="https://guides.loc.gov/preserving-your-books/storing">Storing Your Books</a> dan <a href="https://guides.loc.gov/preserving-your-books/introduction">Introduction</a>, Library of Congress</li>
+  <!-- Sumber 2: FAQ perawatan buku dari Library of Congress Preservation -->
   <li><a href="https://loc.gov/preservation/about/faqs/books.html">FAQ Buku</a>, Library of Congress Preservation</li>
+  <!-- Sumber 3: Dokumentasi pemantauan lingkungan dari Library of Congress Preservation -->
   <li><a href="https://loc.gov/preservation/scientists/projects/environ_monitor.html">Environmental Monitoring</a>, Library of Congress Preservation</li>
+  <!-- Sumber 4: Panduan pencahayaan bahan pustaka dari Library of Congress Preservation -->
   <li><a href="https://www.loc.gov/preservation/care/light.html">Lighting of Library Materials</a>, Library of Congress Preservation</li>
+  <!-- Sumber 5: Leaflet NEDCC tentang perlindungan koleksi selama pameran -->
   <li><a href="https://www.nedcc.org/free-resources/preservation-leaflets/2.-the-environment/2.5-protecting-paper-and-book-collections-during-exhibition">Leaflet 2.5, Protecting Paper and Book Collections During Exhibition</a>, NEDCC</li>
+  <!-- Sumber 6: Panduan kondisi lingkungan penyimpanan dari Yale University Library -->
   <li><a href="https://guides.library.yale.edu/pc/environmental">Environmental conditions</a>, Yale University Library</li>
+  <!-- Sumber 7: Artikel kajian tingkat pencahayaan perpustakaan dari ALA -->
   <li><a href="https://journals.ala.org/lrts/article/download/5225/6349">Kajian tingkat cahaya di perpustakaan</a>, Library Resources &amp; Technical Services (ALA)</li>
+  <!-- Sumber 8: Jurnal UNP mengenai rujukan suhu dan kelembapan perpustakaan di Indonesia -->
   <li><a href="https://ejournal.unp.ac.id/index.php/iipk/article/download/8148/6231">Jurnal UNP (rujukan suhu dan kelembapan perpustakaan di Indonesia)</a></li>
+  <!-- Sumber 9: Studi suhu dan kelembapan ruang koleksi di core.ac.uk -->
   <li><a href="https://core.ac.uk/download/350213407.pdf">Studi suhu dan kelembapan ruang koleksi (core.ac.uk)</a></li>
+  <!-- Sumber 10: Tutorial kontrol iklim dari Cornell University Library -->
   <li><a href="https://chinapreservationtutorial.library.cornell.edu/content/climate-control">Climate Control</a>, Cornell University Library</li>
 </ul>
 </main>
+<!-- Skrip JavaScript untuk mengatur pergantian tema dan menyimpannya di localStorage -->
 <script>
+// Mendefinisikan fungsi untuk menerapkan tema pilihan ('auto', 'light', atau 'dark')
 function applyTheme(t){
+  // Mengambil referensi elemen akar <html>
   const r=document.documentElement;
+  // Menghapus atribut data-theme jika mode otomatis, atau menyetel nilainya jika terang/gelap
   if(t==='auto')r.removeAttribute('data-theme'); else r.setAttribute('data-theme',t);
+  // Memperbarui atribut aria-pressed pada setiap tombol tema sesuai tombol yang aktif
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===t));
+  // Menyimpan pilihan tema ke localStorage dengan blok try-catch agar aman jika akses diblokir
   try{localStorage.setItem('tema',t)}catch(e){}
 }
+// Menambahkan event listener klik ke semua tombol pemilih tema untuk menjalankan applyTheme
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>applyTheme(b.dataset.th)));
+// Saat halaman dimuat, mencoba membaca tema tersimpan dari localStorage lalu menerapkannya jika ada
 try{const t=localStorage.getItem('tema'); if(t)applyTheme(t);}catch(e){}
 </script>
 </body>

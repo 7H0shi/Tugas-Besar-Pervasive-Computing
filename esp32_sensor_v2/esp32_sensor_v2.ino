@@ -1,13 +1,13 @@
-#include <WiFi.h>
-#include <WebServer.h>
-#include <ArduinoOTA.h>
-#include <Preferences.h>
-#include <DHT.h>
-#include <math.h>
+#include <WiFi.h>        // Pustaka untuk koneksi WiFi pada ESP32
+#include <WebServer.h>   // Pustaka untuk menjalankan server HTTP lokal
+#include <ArduinoOTA.h>  // Pustaka untuk pembaruan firmware lewat WiFi (OTA)
+#include <Preferences.h> // Pustaka untuk menyimpan data konfigurasi ke flash NVS
+#include <DHT.h>         // Pustaka untuk membaca sensor suhu dan kelembapan DHT22
+#include <math.h>        // Pustaka fungsi matematika seperti log10 dan pow
 
 // ====== PENGATURAN WIFI, SETUP PORTAL & KEAMANAN ======
-#define DHTPIN 4
-#define PIN_LDR 34
+#define DHTPIN 4   // Pin GPIO 4 yang terhubung ke pin data sensor DHT22
+#define PIN_LDR 34 // Pin analog GPIO 34 (ADC1) yang membaca tegangan sensor cahaya LDR
 
 const char* hostName      = "esp32-sensor";         // nama di Port Arduino IDE & alamat .local
 const char* AP_SETUP_SSID = "SmartBookshelf-Setup"; // WiFi sementara saat Setup Portal aktif (http://192.168.4.1)
@@ -16,16 +16,16 @@ const bool  TELNET_AKTIF    = false;                // Matikan port 23 saat pema
 
 // ID unik perangkat: awalnya "rak-01", lalu di setup() otomatis digabung dengan MAC Address chip ESP32
 // Tujuannya supaya jika ada lebih dari 1 rak memakai kode sama, ID perangkat tidak pernah duplikat
-String deviceId = "rak-01";
+String deviceId = "rak-01"; // Nilai awal ID perangkat sebelum digabung dengan MAC Address
 
 // Kredensial disimpan di memori flash internal ESP32 (Preferences), jadi TIDAK ada password di source code
-Preferences prefs;
-String wifiSsid = "";
-String wifiPass = "";
-String apiKey   = "";
-String otaPass  = "";
-bool setupMode  = false;
-unsigned long bootTekanMulai = 0;
+Preferences prefs;             // Objek Preferences untuk membaca dan menulis konfigurasi di NVS
+String wifiSsid = "";          // Menyimpan nama jaringan WiFi (SSID) dari flash
+String wifiPass = "";          // Menyimpan kata sandi WiFi dari flash
+String apiKey   = "";          // Menyimpan kunci API untuk otentikasi endpoint POST
+String otaPass  = "";          // Menyimpan kata sandi opsional untuk unggah OTA
+bool setupMode  = false;       // Penanda apakah ESP32 sedang berada dalam mode Setup Portal AP
+unsigned long bootTekanMulai = 0; // Waktu mulai tombol BOOT ditekan (ms) untuk deteksi tahan 3 detik
 
 // ====== KALIBRASI LDR SKALA LOGARITMIK ======
 // Dikalibrasi dari pengukuran nyata:
@@ -33,13 +33,13 @@ unsigned long bootTekanMulai = 0;
 // 5.0 lux     = ADC ~2500 (21.3 %)
 // 50 lux      = ADC 1070 - 1085 (rata-rata 1078 -> 52.2 %)
 // ~1900 lux   = ADC ~0 (100.0 %)
-const int ADC_GELAP  = 3850;
-const int ADC_TERANG = 0;
+const int ADC_GELAP  = 3850; // Nilai rata-rata ADC saat kondisi gelap (0 sampai 1 lux)
+const int ADC_TERANG = 0;    // Nilai batas bawah ADC saat cahaya sangat terang
 
 // Ambang batas cahaya dalam skala persentase logaritmik
 const float LDR_PERSEN_50LUX  = 52.2;   // batas aman (50 lux)
 const float LDR_PERSEN_300LUX = 76.0;   // batas bahaya (300 lux)
-const bool  LDR_TERKALIBRASI  = true;
+const bool  LDR_TERKALIBRASI  = true;   // Penanda bahwa persentase LDR sudah dikalibrasi terhadap lux
 
 // ====== AKTUATOR (LED dan buzzer) ======
 // Pin di sisi kiri/bawah papan ESP32. LED memakai PWM agar kecerahan bisa diredupkan di malam hari.
@@ -55,12 +55,12 @@ const int LED_PWM_MALAM = 28;     // ~11 % kecerahan sangat lembut saat lampu ka
 
 // Batas cahaya untuk Mode Malam otomatis (memakai sensor LDR yang sudah ada, tanpa sensor tambahan)
 // Jika cahaya ruangan < 5 %, sistem menganggap kamar sedang gelap/tidur sehingga buzzer otomatis diam
-const float BATAS_MALAM_PERSEN = 5.0;
+const float BATAS_MALAM_PERSEN = 5.0; // Ambang persentase cahaya (< 5%) untuk mengaktifkan Mode Malam
 
 // Sakelar Mode Demo vs Mode Harian (bisa juga diganti lewat web /mode?harian=1 atau /mode?demo=1)
 // true  = Mode Demo (UAS): pengingat cahaya tiap 15 detik dan langsung bunyi di bacaan bahaya pertama
 // false = Mode Harian: pengingat cahaya tiap 5 menit dan harus bertahan 10 detik berturut-turut agar tidak kaget saat orang lewat
-bool modeDemo = true;
+bool modeDemo = true; // Status awal mode operasi: true untuk demo, false untuk harian
 const unsigned long BUZZER_CAHAYA_DEMO_MS   = 15000;   // 15 detik untuk demonstrasi cepat saat presentasi
 const unsigned long BUZZER_CAHAYA_HARIAN_MS = 300000;  // 5 menit untuk pemakaian harian agar tidak berisik
 const int TAHAN_DEMO_SIKLUS                 = 1;       // 1x bacaan (2 detik) langsung bunyi saat demo
@@ -78,63 +78,65 @@ const float H_ATAS       = 55.0;   // di atas ini = waspada
 const float H_BAHAYA     = 60.0;   // di atas ini = bahaya (risiko jamur)
 const float H_HISTERESIS = 2.0;    // menjaga status tidak berosilasi di sekitar ambang batas
 
-DHT dht(DHTPIN, DHT22);
-WebServer server(80);
-WiFiServer telnetServer(23);
-WiFiClient telnetClient;
+DHT dht(DHTPIN, DHT22);      // Inisialisasi objek sensor DHT22 pada pin DHTPIN
+WebServer server(80);        // Inisialisasi objek web server HTTP pada port 80
+WiFiServer telnetServer(23); // Inisialisasi server Telnet pada port 23 untuk log jarak jauh
+WiFiClient telnetClient;     // Objek klien Telnet yang sedang terhubung
 
-float lastT = NAN, lastH = NAN;
-int lastLdr = 0;
-float lastLdrPersen = 0.0;
-unsigned long lastRead = 0;
-unsigned long lastReconnect = 0;
-bool netStarted = false;
+float lastT = NAN, lastH = NAN; // Nilai pembacaan suhu dan kelembapan terakhir (NAN jika gagal baca)
+int lastLdr = 0;                // Nilai pembacaan ADC LDR rata-rata terakhir (0..4095)
+float lastLdrPersen = 0.0;      // Nilai persentase cahaya hasil konversi logaritmik terakhir
+unsigned long lastRead = 0;     // Penanda waktu millis() pembacaan sensor terakhir
+unsigned long lastReconnect = 0; // Penanda waktu millis() percobaan sambung ulang WiFi terakhir
+bool netStarted = false;        // Penanda apakah layanan jaringan (OTA dan server web) sudah dimulai
 
 // Status aktuator & antrean bip non-blocking
 int lvLembap = 0, lvCahaya = 0;          // 0 aman, 1 waspada, 2 bahaya
-int prevLvLembap = 0, prevLvCahaya = 0;
-bool dhtError = false;
-bool merahLogis = false, kuningLogis = false, buzzerLogis = false;
+int prevLvLembap = 0, prevLvCahaya = 0;  // Menyimpan level kelembapan dan cahaya dari siklus sebelumnya
+bool dhtError = false;                   // True jika pembacaan suhu atau kelembapan DHT22 gagal (NaN)
+bool merahLogis = false, kuningLogis = false, buzzerLogis = false; // Status logis indikator untuk laporan JSON dan buffer
 
-int sisaBip = 0;
-bool bipSedangNyala = false;
-unsigned long bipTimer = 0;
-unsigned long lastBuzzerCahaya = 0;
-unsigned long lastBuzzerLembap = 0;
-bool lembapPernahBunyi = false;
-bool cahayaSudahBunyi = false;
+int sisaBip = 0;                   // Jumlah bip buzzer yang masih tersisa dalam antrean
+bool bipSedangNyala = false;       // True saat buzzer sedang aktif berbunyi dalam durasi satu bip
+unsigned long bipTimer = 0;        // Penanda waktu millis() untuk mengatur durasi nyala dan jeda bip
+unsigned long lastBuzzerCahaya = 0; // Waktu terakhir buzzer berbunyi karena bahaya cahaya
+unsigned long lastBuzzerLembap = 0; // Waktu terakhir buzzer berbunyi karena bahaya kelembapan
+bool lembapPernahBunyi = false;    // Penanda apakah peringatan awal bahaya kelembapan sudah berbunyi
+bool cahayaSudahBunyi = false;     // Penanda apakah peringatan awal bahaya cahaya sudah berbunyi
 int tahanLembap = 0;            // menghitung berapa siklus berturut-turut kelembapan berada di level Bahaya
 int tahanCahaya = 0;            // menghitung berapa siklus berturut-turut cahaya berada di level Bahaya
 bool modeMalam = false;         // true bila ruangan gelap (< BATAS_MALAM_PERSEN), otomatis meredupkan LED & membisukan buzzer
-unsigned long muteSampai = 0;
+unsigned long muteSampai = 0;   // Batas waktu millis() hingga mode senyap buzzer (/mute) berakhir
 
 String ujiMode = "";                      // uji manual: merah, kuning, buzzer, semua
-unsigned long ujiSampai = 0;
+unsigned long ujiSampai = 0;              // Batas waktu millis() selesainya mode uji manual aktuator
 
 // Identitas paket & ring buffer offline di RAM (120 sampel = ~20 menit tiap 10 detik)
-unsigned long seqCounter = 0;
-unsigned long lastClientFetch = 0;
-const int BUF_KAPASITAS = 120;
+unsigned long seqCounter = 0;    // Penghitung nomor urut sampel pembacaan sensor sejak boot
+unsigned long lastClientFetch = 0; // Waktu millis() terakhir kali klien mengambil data (/data atau /buffer)
+const int BUF_KAPASITAS = 120;   // Kapasitas maksimal ring buffer offline di RAM (120 sampel)
+// Struktur data untuk menyimpan satu sampel kondisi sensor dan aktuator saat offline
 struct SampelBuf {
-  unsigned long seq;
-  unsigned long uptime;
-  float temp;
-  float hum;
-  float ldr;
-  int ldr_adc;
-  int lv_h;
-  int lv_l;
-  bool dht_error;
-  bool led_merah;
-  bool led_kuning;
-  bool buzzer;
-};
-SampelBuf bufOffline[BUF_KAPASITAS];
+  unsigned long seq;     // Nomor urut sampel
+  unsigned long uptime;  // Waktu aktif perangkat dalam detik
+  float temp;            // Nilai suhu terakhir (Celsius)
+  float hum;             // Nilai kelembapan terakhir (%)
+  float ldr;             // Nilai persentase cahaya terakhir (%)
+  int ldr_adc;           // Nilai mentah ADC LDR
+  int lv_h;              // Level status kelembapan (0, 1, 2)
+  int lv_l;              // Level status cahaya (0, 1, 2)
+  bool dht_error;        // Status kegagalan baca sensor DHT22
+  bool led_merah;        // Status logis LED merah
+  bool led_kuning;       // Status logis LED kuning
+  bool buzzer;           // Status logis buzzer
+}; // Akhir definisi struct SampelBuf
+SampelBuf bufOffline[BUF_KAPASITAS]; // Array ring buffer di RAM untuk menyimpan sampel saat offline
 int bufHead = 0;       // indeks paling tua
 int bufCount = 0;      // jumlah sampel tersimpan
-unsigned long lastBufSave = 0;
+unsigned long lastBufSave = 0; // Waktu millis() terakhir kali sampel disimpan ke ring buffer
 
 // Dashboard (halaman utama "/") dan halaman penjelasan ("/fyi")
+// Simpan halaman HTML dashboard utama (HTML/CSS/JS) di memori flash PROGMEM agar tidak memakan RAM
 const char INDEX_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -466,8 +468,9 @@ setInterval(poll,2000);
 </script>
 </body>
 </html>
-)rawliteral";
+)rawliteral"; // Akhir raw string HTML dashboard utama
 
+// Simpan halaman HTML penjelasan batas penyimpanan buku (/fyi) di memori flash PROGMEM
 const char FYI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -624,739 +627,752 @@ try{const t=localStorage.getItem('tema'); if(t)applyTheme(t);}catch(e){}
 </script>
 </body>
 </html>
-)rawliteral";
+)rawliteral"; // Akhir raw string HTML halaman penjelasan
 
 // Cetak ke USB (Serial) dan ke WiFi (telnet) sekaligus
-void logLine(const String& s) {
-  Serial.println(s);
-  if (telnetClient && telnetClient.connected()) telnetClient.println(s);
-}
+void logLine(const String& s) {                      // Fungsi untuk mencatat teks log ke Serial dan Telnet
+  Serial.println(s);                                 // Cetak satu baris pesan log ke antarmuka Serial USB
+  if (telnetClient && telnetClient.connected()) telnetClient.println(s); // Kirim juga ke klien Telnet jika sedang terhubung
+} // Akhir fungsi logLine
 
-bool isBuzzerMuted(unsigned long now) {
-  return muteSampai != 0 && (long)(muteSampai - now) > 0;
-}
+bool isBuzzerMuted(unsigned long now) {              // Fungsi untuk memeriksa apakah buzzer sedang dalam masa senyap (/mute)
+  return muteSampai != 0 && (long)(muteSampai - now) > 0; // Kembalikan true bila waktu senyap aktif dan belum melewati now
+} // Akhir fungsi isBuzzerMuted
 
-void picuBip(int jumlah) {
-  unsigned long now = millis();
+void picuBip(int jumlah) {                           // Fungsi untuk menambahkan antrean bunyi bip buzzer secara non-blocking
+  unsigned long now = millis();                      // Ambil waktu saat ini dalam milidetik sejak ESP32 menyala
   // Jangan bunyikan buzzer jika dimatikan, sedang /mute, atau ruangan sedang gelap/tidur (Mode Malam)
-  if (!BUZZER_AKTIF || isBuzzerMuted(now) || modeMalam || jumlah <= 0) return;
-  if (!bipSedangNyala && sisaBip == 0) {
-    sisaBip = jumlah;
-    bipSedangNyala = true;
-    bipTimer = now;
-  } else if (jumlah > sisaBip) {
-    sisaBip = jumlah;
-  }
-}
+  if (!BUZZER_AKTIF || isBuzzerMuted(now) || modeMalam || jumlah <= 0) return; // Batalkan jika buzzer nonaktif, senyap, malam, atau jumlah <= 0
+  if (!bipSedangNyala && sisaBip == 0) {             // Jika buzzer sedang diam dan tidak ada antrean bip tersisa
+    sisaBip = jumlah;                                // Set jumlah bip yang harus dibunyikan
+    bipSedangNyala = true;                           // Tandai fase bip pertama mulai berbunyi
+    bipTimer = now;                                  // Catat waktu mulai bip untuk menghitung durasi
+  } else if (jumlah > sisaBip) {                     // Jika sudah ada antrean dan permintaan baru lebih banyak
+    sisaBip = jumlah;                                // Perbarui sisa bip ke jumlah yang lebih besar
+  } // Akhir cabang else if antrean bip
+} // Akhir fungsi picuBip
 
 // Konversi nilai ADC ke persentase skala logaritmik (0% = 0-1 lux, 100% = ~1900 lux)
-float hitungPersenLogaritmik(int adc) {
-  if (adc >= ADC_GELAP) return 0.0;
+float hitungPersenLogaritmik(int adc) {              // Fungsi mengubah nilai mentah ADC LDR menjadi persen cahaya skala logaritmik
+  if (adc >= ADC_GELAP) return 0.0;                  // Jika ADC >= batas gelap, kembalikan 0.0%
   if (adc <= 15) return 100.0; // titik jenuh terang maksimal (~1900 lux)
 
   // 1. Konversi ADC ke estimasi Lux (dikalibrasi dari 5 lux = ADC 2500 & 50 lux = ADC 1078)
-  float rasio = (float)(ADC_GELAP - adc) / (float)adc;
-  float lux = 9.85 * pow(rasio, 1.38);
+  float rasio = (float)(ADC_GELAP - adc) / (float)adc; // Hitung rasio perubahan resistansi LDR dari nilai ADC
+  float lux = 9.85 * pow(rasio, 1.38);               // Hitung estimasi nilai lux dengan kurva pangkat hasil kalibrasi
 
-  if (lux <= 1.0) return 0.0;
+  if (lux <= 1.0) return 0.0;                        // Jika estimasi lux <= 1.0, anggap 0.0% agar tidak negatif saat log10
 
   // 2. Ubah Lux ke skala persentase logaritmik (rentang 1 lux s.d. 1900 lux)
-  float persen = (log10(lux) / log10(1900.0)) * 100.0;
-  return constrain(persen, 0.0, 100.0);
-}
+  float persen = (log10(lux) / log10(1900.0)) * 100.0; // Normalisasi log10(lux) terhadap batas atas 1900 lux ke rentang 0-100%
+  return constrain(persen, 0.0, 100.0);              // Batasi hasil akhir agar selalu berada di rentang 0.0 sampai 100.0
+} // Akhir fungsi hitungPersenLogaritmik
 
 // Evaluasi level kelembapan dengan histeresis 2 % agar tidak berosilasi di ambang batas
-int levelLembap(float h, int prevLv) {
-  if (prevLv == 2) {
-    if (h < H_BAWAH + H_HISTERESIS || h > H_BAHAYA - H_HISTERESIS) return 2;
-    if (h > H_ATAS) return 1;
-    return 0;
-  }
-  if (prevLv == 1) {
-    if (h < H_BAWAH || h > H_BAHAYA) return 2;
-    if (h > H_ATAS - H_HISTERESIS) return 1;
-    return 0;
-  }
-  if (h < H_BAWAH || h > H_BAHAYA) return 2;
-  if (h > H_ATAS) return 1;
-  return 0;
-}
+int levelLembap(float h, int prevLv) {               // Fungsi menentukan level kelembapan (0 aman, 1 waspada, 2 bahaya)
+  if (prevLv == 2) {                                 // Jika siklus sebelumnya berada di level Bahaya
+    if (h < H_BAWAH + H_HISTERESIS || h > H_BAHAYA - H_HISTERESIS) return 2; // Tetap Bahaya sampai melewati batas plus/minus histeresis
+    if (h > H_ATAS) return 1;                        // Turun ke Waspada jika masih di atas ambang atas aman
+    return 0;                                        // Kembali ke level Aman jika sudah masuk rentang normal
+  } // Akhir cabang prevLv == 2
+  if (prevLv == 1) {                                 // Jika siklus sebelumnya berada di level Waspada
+    if (h < H_BAWAH || h > H_BAHAYA) return 2;       // Naik ke Bahaya bila melewati ambang bawah atau atas bahaya
+    if (h > H_ATAS - H_HISTERESIS) return 1;         // Tetap Waspada sampai turun melewati ambang atas dikurangi histeresis
+    return 0;                                        // Kembali ke Aman bila sudah cukup kering
+  } // Akhir cabang prevLv == 1
+  if (h < H_BAWAH || h > H_BAHAYA) return 2;         // Dari level Aman, langsung Bahaya bila di luar batas bawah atau bahaya
+  if (h > H_ATAS) return 1;                          // Dari level Aman, masuk Waspada bila di atas H_ATAS
+  return 0;                                          // Tetap di level Aman
+} // Akhir fungsi levelLembap
 
-int levelCahaya(float persen) {
-  if (persen > LDR_PERSEN_300LUX) return 2;
-  if (persen > LDR_PERSEN_50LUX) return 1;
-  return 0;
-}
+int levelCahaya(float persen) {                      // Fungsi menentukan level cahaya dari persentase logaritmik
+  if (persen > LDR_PERSEN_300LUX) return 2;          // Kembalikan 2 (Bahaya) jika cahaya melebihi batas 300 lux
+  if (persen > LDR_PERSEN_50LUX) return 1;           // Kembalikan 1 (Waspada) jika cahaya melebihi batas 50 lux
+  return 0;                                          // Kembalikan 0 (Aman) jika cahaya di bawah atau sama dengan 50 lux
+} // Akhir fungsi levelCahaya
 
 // Hitung level dari pembacaan terakhir, cek Mode Malam, dan picu bip transisi / cooldown
-void hitungAktuator() {
-  unsigned long now = millis();
-  prevLvLembap = lvLembap;
-  prevLvCahaya = lvCahaya;
+void hitungAktuator() {                              // Fungsi evaluasi status sensor untuk menentukan perilaku LED dan buzzer
+  unsigned long now = millis();                      // Ambil waktu saat ini dalam milidetik
+  prevLvLembap = lvLembap;                           // Simpan level kelembapan sebelumnya untuk histeresis
+  prevLvCahaya = lvCahaya;                           // Simpan level cahaya sebelumnya
 
-  dhtError = isnan(lastT) || isnan(lastH);
-  lvLembap = dhtError ? 0 : levelLembap(lastH, prevLvLembap);
-  lvCahaya = levelCahaya(lastLdrPersen);
+  dhtError = isnan(lastT) || isnan(lastH);           // Tandai error jika nilai suhu atau kelembapan terakhir bukan angka (NaN)
+  lvLembap = dhtError ? 0 : levelLembap(lastH, prevLvLembap); // Hitung level kelembapan, atau 0 bila sensor DHT22 error
+  lvCahaya = levelCahaya(lastLdrPersen);             // Hitung level bahaya cahaya dari persentase LDR terakhir
 
   // Deteksi Mode Malam otomatis dari sensor LDR: jika ruangan gelap (< 5 %), redupkan LED dan senyapkan buzzer
-  modeMalam = (lastLdrPersen < BATAS_MALAM_PERSEN);
+  modeMalam = (lastLdrPersen < BATAS_MALAM_PERSEN);  // Aktifkan Mode Malam bila persentase cahaya kurang dari 5%
 
   // Pilih aturan durasi tahan dan jeda pengingat sesuai Mode Demo vs Mode Harian
-  int syaratTahan = modeDemo ? TAHAN_DEMO_SIKLUS : TAHAN_HARIAN_SIKLUS;
-  unsigned long intervalCahaya = modeDemo ? BUZZER_CAHAYA_DEMO_MS : BUZZER_CAHAYA_HARIAN_MS;
+  int syaratTahan = modeDemo ? TAHAN_DEMO_SIKLUS : TAHAN_HARIAN_SIKLUS; // Tentukan jumlah siklus berturut-turut sebelum buzzer berbunyi
+  unsigned long intervalCahaya = modeDemo ? BUZZER_CAHAYA_DEMO_MS : BUZZER_CAHAYA_HARIAN_MS; // Tentukan jeda pengingat ulang bahaya cahaya
 
-  if (lvCahaya == 2) {
+  if (lvCahaya == 2) {                               // Jika cahaya berada pada level Bahaya (> 300 lux)
     tahanCahaya++; // hitung berapa siklus berturut-turut cahaya melewati 300 lux
-    if (tahanCahaya >= syaratTahan && !cahayaSudahBunyi) {
+    if (tahanCahaya >= syaratTahan && !cahayaSudahBunyi) { // Jika syarat siklus terpenuhi dan belum berbunyi sebelumnya
       picuBip(2); // baru memenuhi syarat bahaya cahaya: bunyi 2x bip singkat
-      lastBuzzerCahaya = now;
-      cahayaSudahBunyi = true;
-    } else if (cahayaSudahBunyi && (unsigned long)(now - lastBuzzerCahaya) >= intervalCahaya) {
+      lastBuzzerCahaya = now;                        // Catat waktu terakhir buzzer berbunyi akibat cahaya
+      cahayaSudahBunyi = true;                       // Tandai bahwa peringatan awal bahaya cahaya sudah berbunyi
+    } else if (cahayaSudahBunyi && (unsigned long)(now - lastBuzzerCahaya) >= intervalCahaya) { // Jika sudah waktunya pengingat ulang cahaya
       picuBip(1); // pengingat berkala cahaya berlebih (15 dtk demo / 5 mnt harian)
-      lastBuzzerCahaya = now;
-    }
-  } else {
+      lastBuzzerCahaya = now;                        // Perbarui waktu bunyi pengingat cahaya terakhir
+    } // Akhir pengecekan bunyi bahaya cahaya
+  } else {                                           // Jika cahaya sudah keluar dari level Bahaya
     tahanCahaya = 0; // reset penghitung jika cahaya sudah turun aman/waspada
-    cahayaSudahBunyi = false;
-  }
+    cahayaSudahBunyi = false;                        // Reset status agar peringatan awal berbunyi lagi jika bahaya muncul kembali
+  } // Akhir cabang if lvCahaya == 2
 
-  if (!dhtError && lvLembap == 2) {
+  if (!dhtError && lvLembap == 2) {                  // Jika DHT22 terbaca normal dan kelembapan berada di level Bahaya
     tahanLembap++; // hitung berapa siklus berturut-turut kelembapan masuk Bahaya
-    if (tahanLembap >= syaratTahan && !lembapPernahBunyi) {
+    if (tahanLembap >= syaratTahan && !lembapPernahBunyi) { // Jika syarat siklus terpenuhi dan belum berbunyi
       picuBip(1); // baru masuk bahaya kelembapan: bunyi 1x bip singkat saja
-      lastBuzzerLembap = now;
-      lembapPernahBunyi = true;
-    } else if (lembapPernahBunyi && (unsigned long)(now - lastBuzzerLembap) >= BUZZER_LEMBAP_COOLDOWN_MS) {
+      lastBuzzerLembap = now;                        // Catat waktu terakhir buzzer berbunyi akibat kelembapan
+      lembapPernahBunyi = true;                      // Tandai bahwa peringatan awal bahaya kelembapan sudah berbunyi
+    } else if (lembapPernahBunyi && (unsigned long)(now - lastBuzzerLembap) >= BUZZER_LEMBAP_COOLDOWN_MS) { // Jika jeda tenang 30 menit telah lewat
       picuBip(1); // pengingat ulang setelah jeda tenang 30 menit
-      lastBuzzerLembap = now;
-    }
-  } else {
-    tahanLembap = 0;
-    lembapPernahBunyi = false;
-  }
-}
+      lastBuzzerLembap = now;                        // Perbarui waktu bunyi pengingat kelembapan terakhir
+    } // Akhir pengecekan bunyi bahaya kelembapan
+  } else {                                           // Jika DHT22 error atau kelembapan tidak di level Bahaya
+    tahanLembap = 0;                                 // Reset penghitung siklus bahaya kelembapan
+    lembapPernahBunyi = false;                       // Reset penanda bunyi kelembapan
+  } // Akhir cabang if (!dhtError && lvLembap == 2)
+} // Akhir fungsi hitungAktuator
 
 // Gerakkan pin LED (PWM lembut) dan buzzer. Dipanggil tiap putaran loop, tanpa delay.
-void gerakkanAktuator() {
-  unsigned long now = millis();
-  bool muted = isBuzzerMuted(now);
-  if (!muted) muteSampai = 0;
+void gerakkanAktuator() {                            // Fungsi memperbarui sinyal PWM LED dan pin buzzer secara real-time
+  unsigned long now = millis();                      // Ambil waktu saat ini dalam milidetik
+  bool muted = isBuzzerMuted(now);                   // Periksa apakah buzzer sedang dalam masa senyap (/mute)
+  if (!muted) muteSampai = 0;                        // Reset nilai muteSampai ke 0 jika masa senyap sudah habis
 
   // Buzzer diam jika dimatikan pengguna (/mute) ATAU kamar gelap/tidur (Mode Malam)
-  bool senyap   = muted || modeMalam;
+  bool senyap   = muted || modeMalam;                // Gabungkan kondisi senyap manual dan Mode Malam otomatis
   // Pilih tingkat kecerahan LED via PWM: lebih redup lagi saat Mode Malam
-  int pwmAktif  = modeMalam ? LED_PWM_MALAM : LED_PWM_SIANG;
+  int pwmAktif  = modeMalam ? LED_PWM_MALAM : LED_PWM_SIANG; // Tentukan nilai duty cycle PWM LED sesuai terang ruangan
 
-  bool merah  = dhtError || lvLembap > 0;
-  bool kuning = lvCahaya > 0;
-  bool bahaya = (lvLembap == 2 || lvCahaya == 2);
-  bool bunyi  = bahaya && BUZZER_AKTIF && !senyap;
+  bool merah  = dhtError || lvLembap > 0;            // Status logis LED merah menyala jika DHT error atau kelembapan > aman
+  bool kuning = lvCahaya > 0;                        // Status logis LED kuning menyala jika cahaya > aman
+  bool bahaya = (lvLembap == 2 || lvCahaya == 2);    // Status bahaya jika salah satu parameter berada di level 2
+  bool bunyi  = bahaya && BUZZER_AKTIF && !senyap;   // Buzzer hanya boleh bunyi saat bahaya, fitur aktif, dan tidak senyap
 
   // Mode uji manual 5 detik (lewat /uji?m=...), mengabaikan sensor agar mudah diuji kapan saja
-  if (ujiSampai != 0 && (long)(ujiSampai - now) > 0) {
-    merah  = (ujiMode == "merah"  || ujiMode == "semua");
-    kuning = (ujiMode == "kuning" || ujiMode == "semua");
-    bunyi  = (ujiMode == "buzzer" || ujiMode == "semua");
+  if (ujiSampai != 0 && (long)(ujiSampai - now) > 0) { // Jika mode uji manual masih dalam durasi 5 detik
+    merah  = (ujiMode == "merah"  || ujiMode == "semua"); // Nyalakan LED merah jika mode uji merah atau semua
+    kuning = (ujiMode == "kuning" || ujiMode == "semua"); // Nyalakan LED kuning jika mode uji kuning atau semua
+    bunyi  = (ujiMode == "buzzer" || ujiMode == "semua"); // Nyalakan buzzer jika mode uji buzzer atau semua
 
-    merahLogis = merah;
-    kuningLogis = kuning;
-    buzzerLogis = bunyi;
+    merahLogis = merah;                              // Simpan status logis LED merah selama mode uji
+    kuningLogis = kuning;                            // Simpan status logis LED kuning selama mode uji
+    buzzerLogis = bunyi;                             // Simpan status logis buzzer selama mode uji
 
     // LED tetap memakai analogWrite (bukan digitalWrite) agar konsisten dengan kanal PWM ESP32
-    analogWrite(PIN_LED_MERAH,  merah  ? LED_PWM_SIANG : 0);
-    analogWrite(PIN_LED_KUNING, kuning ? LED_PWM_SIANG : 0);
-    digitalWrite(PIN_BUZZER,    bunyi  ? HIGH : LOW);
-    return;
-  }
-  ujiSampai = 0;
+    analogWrite(PIN_LED_MERAH,  merah  ? LED_PWM_SIANG : 0); // Atur kecerahan PWM LED merah saat mode uji
+    analogWrite(PIN_LED_KUNING, kuning ? LED_PWM_SIANG : 0); // Atur kecerahan PWM LED kuning saat mode uji
+    digitalWrite(PIN_BUZZER,    bunyi  ? HIGH : LOW);        // Nyalakan atau matikan pin buzzer saat mode uji
+    return;                                          // Keluar lebih awal agar pola normal tidak menimpa mode uji
+  } // Akhir blok mode uji manual
+  ujiSampai = 0;                                     // Reset waktu uji manual setelah durasi 5 detik berakhir
 
-  merahLogis = merah;
-  kuningLogis = kuning;
-  buzzerLogis = bunyi;
+  merahLogis = merah;                                // Perbarui status logis LED merah untuk laporan JSON
+  kuningLogis = kuning;                              // Perbarui status logis LED kuning untuk laporan JSON
+  buzzerLogis = bunyi;                               // Perbarui status logis buzzer untuk laporan JSON
 
   // Pola fisik LED Merah (menggunakan sisa bagi millis() agar loop utama tidak pernah macet):
   // - DHT22 error: kedip ganda cepat (2x tiap 1,5 detik) sebagai tanda gangguan sensor
   // - Level 2 (Bahaya): denyut tenang 0,15 detik setiap 3 detik (hemat mata, tidak mengganggu saat malam)
   // - Level 1 (Waspada): nyala terus redup
-  bool merahFisik = false;
-  if (dhtError) {
-    unsigned long f = now % 1500;
-    merahFisik = (f < 150) || (f >= 300 && f < 450);
-  } else if (lvLembap == 2) {
-    merahFisik = (now % 3000 < 150);
-  } else if (lvLembap == 1) {
-    merahFisik = true;
-  }
+  bool merahFisik = false;                           // Penentu kondisi nyala/mati fisik LED merah pada milidetik ini
+  if (dhtError) {                                    // Jika sensor DHT22 gagal dibaca
+    unsigned long f = now % 1500;                    // Hitung fase waktu dalam siklus berulang 1,5 detik
+    merahFisik = (f < 150) || (f >= 300 && f < 450); // Buat dua kedipan singkat 150 ms sebagai tanda sensor bermasalah
+  } else if (lvLembap == 2) {                        // Jika kelembapan berada di level Bahaya
+    merahFisik = (now % 3000 < 150);                 // Nyalakan denyut singkat 150 ms setiap 3 detik
+  } else if (lvLembap == 1) {                        // Jika kelembapan berada di level Waspada
+    merahFisik = true;                               // Nyalakan LED merah secara terus-menerus
+  } // Akhir penentuan pola fisik LED merah
 
   // Pola fisik LED Kuning:
   // - Level 1 (Waspada 50-300 lux): nyala terus redup
   // - Level 2 (Bahaya > 300 lux): kedip cepat (0,25 dtk nyala / 0,25 dtk mati) karena cahaya langsung perlu segera ditutup tirainya
-  bool kuningFisik = false;
-  if (lvCahaya == 2) {
-    kuningFisik = (now % 500 < 250);
-  } else if (lvCahaya == 1) {
-    kuningFisik = true;
-  }
+  bool kuningFisik = false;                          // Penentu kondisi nyala/mati fisik LED kuning pada milidetik ini
+  if (lvCahaya == 2) {                               // Jika cahaya berada di level Bahaya (> 300 lux)
+    kuningFisik = (now % 500 < 250);                 // Kedip cepat 250 ms nyala dan 250 ms mati
+  } else if (lvCahaya == 1) {                        // Jika cahaya berada di level Waspada (50-300 lux)
+    kuningFisik = true;                              // Nyalakan LED kuning terus-menerus
+  } // Akhir penentuan pola fisik LED kuning
 
   // Pola fisik Buzzer: antrean bip singkat berbasis transisi & jeda tenang
-  bool buzzerFisik = false;
-  if (!bunyi) {
-    sisaBip = 0;
-    bipSedangNyala = false;
-  } else {
-    if (bipSedangNyala) {
-      if ((unsigned long)(now - bipTimer) >= BUZZER_DURASI_MS) {
-        bipSedangNyala = false;
-        sisaBip--;
-        bipTimer = now;
-      }
-    } else if (sisaBip > 0) {
-      if ((unsigned long)(now - bipTimer) >= BUZZER_JEDA_ANTARBIP_MS) {
-        bipSedangNyala = true;
-        bipTimer = now;
-      }
-    }
-    buzzerFisik = bipSedangNyala;
-  }
+  bool buzzerFisik = false;                          // Penentu apakah buzzer mengeluarkan suara pada milidetik ini
+  if (!bunyi) {                                      // Jika kondisi bahaya hilang atau buzzer sedang disenyapkan
+    sisaBip = 0;                                     // Kosongkan antrean bip yang tersisa
+    bipSedangNyala = false;                          // Hentikan bunyi bip yang sedang berjalan
+  } else {                                           // Jika buzzer diizinkan berbunyi
+    if (bipSedangNyala) {                            // Jika bip sedang berada pada fase berbunyi
+      if ((unsigned long)(now - bipTimer) >= BUZZER_DURASI_MS) { // Jika durasi 150 ms satu bip sudah tercapai
+        bipSedangNyala = false;                      // Matikan suara buzzer untuk masuk fase jeda
+        sisaBip--;                                   // Kurangi jumlah sisa antrean bip
+        bipTimer = now;                              // Catat waktu mulai jeda antar-bip
+      } // Akhir cek durasi bip nyala
+    } else if (sisaBip > 0) {                       // Jika sedang fase jeda namun masih ada sisa bip
+      if ((unsigned long)(now - bipTimer) >= BUZZER_JEDA_ANTARBIP_MS) { // Jika jeda 150 ms antar-bip sudah selesai
+        bipSedangNyala = true;                       // Nyalakan kembali buzzer untuk bip berikutnya
+        bipTimer = now;                              // Catat waktu mulai bip baru
+      } // Akhir cek durasi jeda antar-bip
+    } // Akhir manajemen state machine antrean bip
+    buzzerFisik = bipSedangNyala;                    // Hubungkan status fisik buzzer ke state bipSedangNyala
+  } // Akhir blok logika buzzer
 
   // Kirim kecerahan PWM ke LED (0..255) dan sinyal nyala/mati ke buzzer aktif
-  analogWrite(PIN_LED_MERAH,  merahFisik  ? pwmAktif : 0);
-  analogWrite(PIN_LED_KUNING, kuningFisik ? pwmAktif : 0);
-  digitalWrite(PIN_BUZZER,    buzzerFisik ? HIGH : LOW);
-}
+  analogWrite(PIN_LED_MERAH,  merahFisik  ? pwmAktif : 0); // Tulis sinyal PWM ke LED merah (0 jika mati, pwmAktif jika nyala)
+  analogWrite(PIN_LED_KUNING, kuningFisik ? pwmAktif : 0); // Tulis sinyal PWM ke LED kuning (0 jika mati, pwmAktif jika nyala)
+  digitalWrite(PIN_BUZZER,    buzzerFisik ? HIGH : LOW);   // Tulis logika HIGH/LOW ke pin buzzer aktif
+} // Akhir fungsi gerakkanAktuator
 
 // Tangani preflight CORS browser ketika mengirim header X-API-Key
-void handleCorsOptions() {
-  server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  server.sendHeader("Access-Control-Allow-Headers", "Content-Type, X-API-Key");
-  server.send(204);
-}
+void handleCorsOptions() {                           // Handler untuk permintaan HTTP OPTIONS (preflight CORS)
+  server.sendHeader("Access-Control-Allow-Origin", "*"); // Izinkan akses lintas domain (CORS) dari origin mana saja
+  server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS"); // Daftarkan metode HTTP yang diizinkan
+  server.sendHeader("Access-Control-Allow-Headers", "Content-Type, X-API-Key"); // Izinkan header Content-Type dan X-API-Key
+  server.send(204);                                  // Kirim status 204 No Content untuk menyelesaikan preflight CORS
+} // Akhir fungsi handleCorsOptions
 
 // Periksa header X-API-Key untuk endpoint yang mengubah status atau menghapus buffer
-bool cekApiKey() {
+bool cekApiKey() {                                   // Fungsi validasi kunci API pada permintaan HTTP
   if (apiKey.length() == 0) return true; // jika API Key belum disetel di Setup Portal, izinkan sementara
-  String key = server.header("X-API-Key");
-  if (key == apiKey) return true;
-  server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.sendHeader("Cache-Control", "no-store");
+  String key = server.header("X-API-Key");           // Ambil nilai header X-API-Key dari permintaan klien
+  if (key == apiKey) return true;                    // Izinkan permintaan jika nilai header cocok dengan apiKey tersimpan
+  server.sendHeader("Access-Control-Allow-Origin", "*"); // Sertakan header CORS pada respons penolakan
+  server.sendHeader("Cache-Control", "no-store");    // Cegah browser menyimpan respons error otentikasi di cache
+  // Kirim respons HTTP 401 Unauthorized dalam format JSON jika API Key salah atau kosong
   server.send(401, "application/json", "{\"error\":\"Akses ditolak: header X-API-Key kosong atau salah\"}");
-  return false;
-}
+  return false;                                      // Tolak akses ke handler pemanggil
+} // Akhir fungsi cekApiKey
 
 // Muat pengaturan WiFi, API Key, dan OTA Password dari memori flash internal ESP32
-void muatPengaturan() {
+void muatPengaturan() {                              // Fungsi membaca kredensial tersimpan dari NVS Preferences
   prefs.begin("bookshelf", true); // true = mode baca saja
-  wifiSsid = prefs.getString("ssid", "");
-  wifiPass = prefs.getString("pass", "");
-  apiKey   = prefs.getString("apikey", "");
-  otaPass  = prefs.getString("otapass", "");
-  prefs.end();
-}
+  wifiSsid = prefs.getString("ssid", "");            // Baca SSID WiFi tersimpan (kosong jika belum ada)
+  wifiPass = prefs.getString("pass", "");            // Baca kata sandi WiFi tersimpan
+  apiKey   = prefs.getString("apikey", "");          // Baca kunci API tersimpan
+  otaPass  = prefs.getString("otapass", "");         // Baca kata sandi OTA tersimpan
+  prefs.end();                                       // Tutup sesi Preferences untuk membebaskan handle NVS
+} // Akhir fungsi muatPengaturan
 
-String htmlEsc(const String& s) {
-  String out = s;
-  out.replace("&", "&amp;");
-  out.replace("<", "&lt;");
-  out.replace(">", "&gt;");
-  out.replace("\"", "&quot;");
-  return out;
-}
+String htmlEsc(const String& s) {                    // Fungsi meng-escape karakter khusus HTML untuk mencegah XSS
+  String out = s;                                    // Salin string masukan ke variabel keluaran
+  out.replace("&", "&amp;");                         // Ganti karakter & menjadi entitas HTML &amp;
+  out.replace("<", "&lt;");                          // Ganti karakter < menjadi entitas HTML &lt;
+  out.replace(">", "&gt;");                          // Ganti karakter > menjadi entitas HTML &gt;
+  out.replace("\"", "&quot;");                       // Ganti tanda kutip ganda menjadi entitas HTML &quot;
+  return out;                                        // Kembalikan string yang sudah aman disisipkan ke HTML
+} // Akhir fungsi htmlEsc
 
 // Halaman Setup Portal (http://192.168.4.1) untuk mengisi WiFi & API Key tanpa hardcode di source code
-void handleSetupPage() {
-  String h = "<!doctype html><html lang='id'><head><meta charset='utf-8'>";
-  h += "<meta name='viewport' content='width=device-width,initial-scale=1'>";
-  h += "<title>Setup Smart Bookshelf</title><style>";
+void handleSetupPage() {                             // Handler untuk menampilkan form HTML Setup Portal (GET /setup)
+  String h = "<!doctype html><html lang='id'><head><meta charset='utf-8'>"; // Awal dokumen HTML5 berbahasa Indonesia
+  h += "<meta name='viewport' content='width=device-width,initial-scale=1'>"; // Atur viewport responsif untuk layar ponsel
+  h += "<title>Setup Smart Bookshelf</title><style>"; // Judul halaman dan pembuka tag CSS internal
+  // Tambahkan gaya dasar tata letak dan tipografi halaman setup
   h += "body{font-family:system-ui,sans-serif;max-width:460px;margin:24px auto;padding:0 16px;line-height:1.5;color:#1a2230}";
+  // Tambahkan gaya label dan kolom input formulir
   h += "label{display:block;margin:12px 0 4px;font-weight:600}input{width:100%;padding:9px;border:1px solid #bbb;border-radius:6px;box-sizing:border-box;font-size:15px}";
+  // Tambahkan gaya tombol simpan berwarna biru tua
   h += "button{margin-top:16px;width:100%;padding:11px;font-size:16px;font-weight:700;background:#1b365d;color:#fff;border:0;border-radius:6px;cursor:pointer}";
+  // Tambahkan gaya kotak catatan informasi Node ID
   h += ".note{background:#f4f7fa;border:1px solid #cbd5e1;padding:10px 12px;border-radius:6px;font-size:14px;margin-bottom:12px}</style></head><body>";
-  h += "<h2>Pengaturan Smart Bookshelf</h2>";
+  h += "<h2>Pengaturan Smart Bookshelf</h2>";        // Tampilkan judul utama formulir pengaturan
+  // Tampilkan Node ID unik dan petunjuk pengisian WiFi serta API Key
   h += "<div class='note'>Node ID: <b>" + htmlEsc(deviceId) + "</b><br>Isi WiFi 2,4 GHz dan API Key buatan Anda sendiri. Data disimpan aman di memori internal ESP32.</div>";
-  h += "<form method='POST' action='/setup'>";
-  if (!setupMode && apiKey.length() > 0) {
-    h += "<label for='old_key'>API Key Lama (wajib untuk mengubah saat online)</label>";
-    h += "<input id='old_key' name='old_key' type='password' required>";
-  }
-  h += "<label for='ssid'>Nama WiFi / Hotspot (2,4 GHz)</label>";
-  h += "<input id='ssid' name='ssid' value='" + htmlEsc(wifiSsid) + "' required>";
-  h += "<label for='pass'>Password WiFi (kosongkan jika tanpa password)</label>";
-  h += "<input id='pass' name='pass' type='password' placeholder='Isi ulang password WiFi'>";
-  h += "<label for='apikey'>API Key (bebas buat sendiri, samakan dengan app.py)</label>";
-  h += "<input id='apikey' name='apikey' placeholder='mis. rakbuku-k1-rahasia'>";
-  h += "<label for='otapass'>Password OTA (opsional, untuk upload via WiFi)</label>";
-  h += "<input id='otapass' name='otapass' type='password' placeholder='Opsional'>";
-  h += "<button type='submit'>Simpan &amp; Restart ESP32</button></form></body></html>";
-  server.send(200, "text/html; charset=utf-8", h);
-}
+  h += "<form method='POST' action='/setup'>";        // Buka formulir HTML yang mengirim data via POST ke /setup
+  if (!setupMode && apiKey.length() > 0) {           // Jika halaman dibuka saat online dan API Key sudah ada
+    h += "<label for='old_key'>API Key Lama (wajib untuk mengubah saat online)</label>"; // Label input API Key lama
+    h += "<input id='old_key' name='old_key' type='password' required>"; // Input wajib API Key lama untuk verifikasi
+  } // Akhir kondisi tampilkan input API Key lama
+  h += "<label for='ssid'>Nama WiFi / Hotspot (2,4 GHz)</label>"; // Label untuk kolom SSID WiFi
+  h += "<input id='ssid' name='ssid' value='" + htmlEsc(wifiSsid) + "' required>"; // Input teks SSID dengan nilai awal tersimpan
+  h += "<label for='pass'>Password WiFi (kosongkan jika tanpa password)</label>"; // Label untuk kolom kata sandi WiFi
+  h += "<input id='pass' name='pass' type='password' placeholder='Isi ulang password WiFi'>"; // Input sandi WiFi bertipe password
+  h += "<label for='apikey'>API Key (bebas buat sendiri, samakan dengan app.py)</label>"; // Label untuk kolom API Key baru
+  h += "<input id='apikey' name='apikey' placeholder='mis. rakbuku-k1-rahasia'>"; // Input API Key opsional
+  h += "<label for='otapass'>Password OTA (opsional, untuk upload via WiFi)</label>"; // Label untuk kolom sandi OTA
+  h += "<input id='otapass' name='otapass' type='password' placeholder='Opsional'>"; // Input sandi OTA bertipe password
+  h += "<button type='submit'>Simpan &amp; Restart ESP32</button></form></body></html>"; // Tombol kirim form dan penutup HTML
+  server.send(200, "text/html; charset=utf-8", h);   // Kirim halaman HTML Setup Portal dengan status 200 OK
+} // Akhir fungsi handleSetupPage
 
-void handleSetupSave() {
+void handleSetupSave() {                             // Handler untuk menyimpan konfigurasi dari form Setup Portal (POST /setup)
   // Jika diakses saat sudah online dan API Key sudah terpasang, wajib cocokkan API Key lama dulu
-  if (!setupMode && apiKey.length() > 0) {
-    if (server.arg("old_key") != apiKey && server.header("X-API-Key") != apiKey) {
-      server.send(401, "text/plain; charset=utf-8", "Ditolak: API Key lama salah.");
-      return;
-    }
-  }
-  String newSsid = server.arg("ssid");
-  newSsid.trim();
-  if (newSsid.length() == 0) {
-    server.send(400, "text/plain; charset=utf-8", "Nama WiFi tidak boleh kosong.");
-    return;
-  }
+  if (!setupMode && apiKey.length() > 0) {           // Cek otentikasi bila mengubah pengaturan saat perangkat sudah online
+    if (server.arg("old_key") != apiKey && server.header("X-API-Key") != apiKey) { // Bandingkan API Key lama di form atau header
+      server.send(401, "text/plain; charset=utf-8", "Ditolak: API Key lama salah."); // Tolak perubahan dengan status 401
+      return;                                        // Hentikan proses penyimpanan pengaturan
+    } // Akhir pengecekan API Key lama
+  } // Akhir blok verifikasi mode online
+  String newSsid = server.arg("ssid");               // Ambil nilai parameter SSID dari body POST
+  newSsid.trim();                                    // Hapus spasi berlebih di awal dan akhir SSID
+  if (newSsid.length() == 0) {                       // Validasi agar SSID tidak kosong
+    server.send(400, "text/plain; charset=utf-8", "Nama WiFi tidak boleh kosong."); // Kirim error 400 Bad Request
+    return;                                          // Hentikan penyimpanan jika SSID kosong
+  } // Akhir validasi SSID
 
   prefs.begin("bookshelf", false); // false = mode tulis
-  prefs.putString("ssid", newSsid);
-  prefs.putString("pass", server.arg("pass"));
-  String newKey = server.arg("apikey");
-  newKey.trim();
-  if (newKey.length() > 0) prefs.putString("apikey", newKey);
-  String newOta = server.arg("otapass");
-  newOta.trim();
-  if (newOta.length() > 0) prefs.putString("otapass", newOta);
-  prefs.end();
+  prefs.putString("ssid", newSsid);                  // Simpan SSID WiFi baru ke flash NVS
+  prefs.putString("pass", server.arg("pass"));       // Simpan kata sandi WiFi baru ke flash NVS
+  String newKey = server.arg("apikey");              // Ambil nilai API Key baru dari form
+  newKey.trim();                                     // Hapus spasi berlebih pada API Key baru
+  if (newKey.length() > 0) prefs.putString("apikey", newKey); // Simpan API Key baru hanya jika kolom tidak kosong
+  String newOta = server.arg("otapass");             // Ambil nilai kata sandi OTA baru dari form
+  newOta.trim();                                     // Hapus spasi berlebih pada kata sandi OTA
+  if (newOta.length() > 0) prefs.putString("otapass", newOta); // Simpan kata sandi OTA baru hanya jika diisi
+  prefs.end();                                       // Tutup sesi penulisan NVS Preferences
 
+  // Kirim halaman konfirmasi HTML bahwa pengaturan tersimpan sebelum perangkat restart
   server.send(200, "text/html; charset=utf-8",
-              "<html><body style='font-family:sans-serif;max-width:460px;margin:24px auto'>"
-              "<h3>Pengaturan tersimpan</h3>"
-              "<p>ESP32 sedang restart dan menyambung ke WiFi <b>" + htmlEsc(newSsid) + "</b>.</p>"
-              "<p>Cek IP baru di Serial Monitor atau daftar perangkat hotspot Anda.</p></body></html>");
-  delay(1500);
-  ESP.restart();
-}
+              "<html><body style='font-family:sans-serif;max-width:460px;margin:24px auto'>" // Pembuka halaman konfirmasi HTML
+              "<h3>Pengaturan tersimpan</h3>"        // Judul konfirmasi penyimpanan berhasil
+              "<p>ESP32 sedang restart dan menyambung ke WiFi <b>" + htmlEsc(newSsid) + "</b>.</p>" // Info SSID tujuan koneksi
+              "<p>Cek IP baru di Serial Monitor atau daftar perangkat hotspot Anda.</p></body></html>"); // Petunjuk cek IP baru
+  delay(1500);                                       // Beri jeda 1,5 detik agar respons HTTP selesai terkirim ke browser
+  ESP.restart();                                     // Restart ESP32 agar menerapkan konfigurasi WiFi baru
+} // Akhir fungsi handleSetupSave
 
 // Uji aktuator tanpa menunggu kondisi sensor: POST /uji?m=merah|kuning|buzzer|semua|mati
-void handleUji() {
-  if (!cekApiKey()) return;
-  String m = server.arg("m");
-  if (m == "merah" || m == "kuning" || m == "buzzer" || m == "semua") {
-    ujiMode = m;
-    ujiSampai = millis() + 5000;
-  } else {
-    ujiMode = "";
-    ujiSampai = 0;
-    m = "mati";
-  }
-  server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.send(200, "text/plain; charset=utf-8", "Uji aktuator: " + m + " (5 detik)");
-}
+void handleUji() {                                   // Handler endpoint POST /uji untuk menguji LED dan buzzer secara manual
+  if (!cekApiKey()) return;                          // Pastikan pemanggil menyertakan header X-API-Key yang valid
+  String m = server.arg("m");                        // Ambil parameter query/body "m" yang menentukan target uji
+  if (m == "merah" || m == "kuning" || m == "buzzer" || m == "semua") { // Jika target uji termasuk mode aktif yang valid
+    ujiMode = m;                                     // Simpan nama mode uji yang dipilih
+    ujiSampai = millis() + 5000;                     // Atur durasi uji manual selama 5 detik ke depan
+  } else {                                           // Jika parameter "mati" atau nilai tidak dikenal
+    ujiMode = "";                                    // Kosongkan mode uji manual
+    ujiSampai = 0;                                   // Hentikan mode uji seketika
+    m = "mati";                                      // Set label respons menjadi "mati"
+  } // Akhir pemilihan mode uji
+  server.sendHeader("Access-Control-Allow-Origin", "*"); // Izinkan CORS agar dashboard lokal bisa memanggil endpoint
+  server.send(200, "text/plain; charset=utf-8", "Uji aktuator: " + m + " (5 detik)"); // Kirim konfirmasi mode uji aktif
+} // Akhir fungsi handleUji
 
 // Senyapkan buzzer sementara: POST /mute (toggle 1 jam), /mute?menit=60, atau /mute?menit=0 (aktifkan lagi)
-void handleMute() {
-  if (!cekApiKey()) return;
-  unsigned long now = millis();
-  if (server.hasArg("menit")) {
-    long menit = server.arg("menit").toInt();
-    if (menit <= 0) {
-      muteSampai = 0;
-    } else {
-      muteSampai = now + (unsigned long)menit * 60000UL;
-    }
-  } else {
-    if (isBuzzerMuted(now)) {
-      muteSampai = 0;
-    } else {
-      muteSampai = now + MUTE_DURASI_MS;
-    }
-  }
+void handleMute() {                                  // Handler endpoint POST /mute untuk membisukan atau mengaktifkan buzzer
+  if (!cekApiKey()) return;                          // Validasi X-API-Key sebelum mengubah status mute
+  unsigned long now = millis();                      // Ambil waktu saat ini dalam milidetik
+  if (server.hasArg("menit")) {                      // Jika pemanggil menentukan durasi melalui parameter "menit"
+    long menit = server.arg("menit").toInt();        // Ubah argumen menit dari string menjadi bilangan bulat
+    if (menit <= 0) {                                // Jika menit <= 0, berarti pengguna ingin membatalkan mode senyap
+      muteSampai = 0;                                // Aktifkan kembali buzzer dengan mereset muteSampai
+    } else {                                         // Jika menit > 0
+      muteSampai = now + (unsigned long)menit * 60000UL; // Hitung batas waktu senyap dalam milidetik
+    } // Akhir pengecekan nilai menit
+  } else {                                           // Jika tidak ada parameter menit, lakukan toggle senyap 1 jam
+    if (isBuzzerMuted(now)) {                        // Jika buzzer saat ini sedang senyap
+      muteSampai = 0;                                // Matikan mode senyap agar buzzer aktif lagi
+    } else {                                         // Jika buzzer saat ini aktif
+      muteSampai = now + MUTE_DURASI_MS;             // Aktifkan mode senyap selama MUTE_DURASI_MS (1 jam)
+    } // Akhir toggle mute
+  } // Akhir pengecekan argumen menit
 
-  bool muted = isBuzzerMuted(now);
-  unsigned long sisaDetik = muted ? ((unsigned long)(muteSampai - now) / 1000UL) : 0;
+  bool muted = isBuzzerMuted(now);                   // Periksa status senyap terbaru setelah diubah
+  unsigned long sisaDetik = muted ? ((unsigned long)(muteSampai - now) / 1000UL) : 0; // Hitung sisa waktu senyap dalam detik
+  // Susun string JSON berisi status muted dan sisa durasi senyap dalam detik
   String json = String("{\"muted\":") + (muted ? "true" : "false") +
-                ",\"sisa_detik\":" + String(sisaDetik) + "}";
-  server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.sendHeader("Cache-Control", "no-store");
-  server.send(200, "application/json", json);
-}
+                ",\"sisa_detik\":" + String(sisaDetik) + "}"; // Tutup objek JSON respons mute
+  server.sendHeader("Access-Control-Allow-Origin", "*"); // Tambahkan header CORS pada respons
+  server.sendHeader("Cache-Control", "no-store");    // Pastikan status mute tidak di-cache browser
+  server.send(200, "application/json", json);        // Kirim respons JSON status mute ke klien
+} // Akhir fungsi handleMute
 
 // Kirim halaman PROGMEM secara bertahap per 1024 byte agar stabil di jaringan hotspot
-void kirimProgmem(const char* html) {
-  size_t len = strlen_P(html);
-  server.sendHeader("Connection", "close");
-  server.sendHeader("Cache-Control", "no-store");
-  server.setContentLength(len);
-  server.send(200, "text/html; charset=utf-8", "");
-  const size_t CHUNK = 1024;
-  size_t sent = 0;
-  char buf[CHUNK + 1];
-  while (sent < len) {
-    size_t n = (len - sent > CHUNK) ? CHUNK : (len - sent);
-    memcpy_P(buf, html + sent, n);
-    buf[n] = '\0';
-    server.sendContent(buf);
-    sent += n;
-  }
-}
+void kirimProgmem(const char* html) {                // Fungsi mengirim HTML berukuran besar dari PROGMEM secara bertahap (chunked)
+  size_t len = strlen_P(html);                       // Hitung panjang total string HTML di memori flash PROGMEM
+  server.sendHeader("Connection", "close");          // Tutup koneksi HTTP setelah transfer selesai agar soket cepat bebas
+  server.sendHeader("Cache-Control", "no-store");    // Nonaktifkan cache agar browser selalu memuat versi terbaru
+  server.setContentLength(len);                      // Beritahu klien panjang total konten HTTP (Content-Length)
+  server.send(200, "text/html; charset=utf-8", "");  // Kirim header HTTP 200 OK tanpa body awal
+  const size_t CHUNK = 1024;                         // Ukuran potongan pengiriman sebesar 1024 byte per iterasi
+  size_t sent = 0;                                   // Jumlah byte yang sudah terkirim sejauh ini
+  char buf[CHUNK + 1];                               // Buffer sementara di RAM untuk menampung satu potongan + null terminator
+  while (sent < len) {                               // Ulangi selama masih ada byte HTML yang belum terkirim
+    size_t n = (len - sent > CHUNK) ? CHUNK : (len - sent); // Tentukan ukuran potongan (maksimal 1024 byte)
+    memcpy_P(buf, html + sent, n);                   // Salin n byte dari memori flash PROGMEM ke buffer RAM
+    buf[n] = '\0';                                   // Tambahkan karakter null terminator di akhir potongan string
+    server.sendContent(buf);                         // Kirim potongan isi buffer ke klien melalui WebServer
+    sent += n;                                       // Tambahkan jumlah byte terkirim ke penghitung sent
+  } // Akhir loop pengiriman potongan PROGMEM
+} // Akhir fungsi kirimProgmem
 
 // Dashboard monitor rak buku
-void handleRoot() {
-  kirimProgmem(INDEX_HTML);
-}
+void handleRoot() {                                  // Handler rute utama "/" untuk menampilkan halaman dashboard
+  kirimProgmem(INDEX_HTML);                          // Kirim HTML dashboard dari PROGMEM secara bertahap
+} // Akhir fungsi handleRoot
 
 // Halaman penjelasan batas suhu, kelembapan, dan cahaya
-void handleFyi() {
-  kirimProgmem(FYI_HTML);
-}
+void handleFyi() {                                   // Handler rute "/fyi" untuk menampilkan halaman penjelasan standar batas
+  kirimProgmem(FYI_HTML);                            // Kirim HTML halaman penjelasan dari PROGMEM secara bertahap
+} // Akhir fungsi handleFyi
 
 // Halaman tes sederhana
-void handleTes() {
-  String html = "<html><head>";
-  html += "<meta name='viewport' content='width=device-width,initial-scale=1'>";
-  html += "<meta http-equiv='refresh' content='3'></head>";
-  html += "<body style='font-family:sans-serif;font-size:20px'>";
-  html += "<h2>Tes Sensor ESP32</h2>";
-  if (isnan(lastT) || isnan(lastH)) {
-    html += "<p>DHT22 GAGAL dibaca</p>";
-  } else {
-    html += "<p>Suhu: " + String(lastT, 1) + " &deg;C</p>";
-    html += "<p>Lembap: " + String(lastH, 1) + " %</p>";
-  }
+void handleTes() {                                   // Handler rute "/tes" untuk halaman teks sederhana dengan auto-refresh 3 detik
+  String html = "<html><head>";                      // Mulai menyusun dokumen HTML sederhana
+  html += "<meta name='viewport' content='width=device-width,initial-scale=1'>"; // Atur skala tampilan di layar seluler
+  html += "<meta http-equiv='refresh' content='3'></head>"; // Muat ulang halaman otomatis setiap 3 detik
+  html += "<body style='font-family:sans-serif;font-size:20px'>"; // Atur font dan ukuran teks isi halaman
+  html += "<h2>Tes Sensor ESP32</h2>";               // Judul halaman tes sensor
+  if (isnan(lastT) || isnan(lastH)) {                // Periksa apakah pembacaan suhu atau kelembapan DHT22 gagal
+    html += "<p>DHT22 GAGAL dibaca</p>";             // Tampilkan pesan kegagalan sensor DHT22
+  } else {                                           // Jika sensor DHT22 terbaca normal
+    html += "<p>Suhu: " + String(lastT, 1) + " &deg;C</p>"; // Tampilkan suhu terakhir dengan 1 angka desimal
+    html += "<p>Lembap: " + String(lastH, 1) + " %</p>";    // Tampilkan kelembapan terakhir dengan 1 angka desimal
+  } // Akhir cabang pembacaan DHT22
+  // Tampilkan persentase cahaya dan nilai mentah ADC LDR
   html += "<p>Cahaya: " + String(lastLdrPersen, 1) + " % (ADC: " + String(lastLdr) + ")</p>";
-  html += "</body></html>";
-  server.send(200, "text/html", html);
-}
+  html += "</body></html>";                          // Tutup tag body dan html
+  server.send(200, "text/html", html);               // Kirim halaman tes ke browser dengan status 200 OK
+} // Akhir fungsi handleTes
 
 // Simpan 1 sampel ke ring buffer offline di RAM ESP32
-void simpanBuffer() {
-  int idx = (bufHead + bufCount) % BUF_KAPASITAS;
-  if (bufCount == BUF_KAPASITAS) {
+void simpanBuffer() {                                // Fungsi menyimpan snapshot data sensor dan aktuator ke ring buffer RAM
+  int idx = (bufHead + bufCount) % BUF_KAPASITAS;    // Hitung indeks slot kosong berikutnya pada ring buffer
+  if (bufCount == BUF_KAPASITAS) {                   // Jika kapasitas ring buffer sudah penuh (120 sampel)
     // Buffer penuh: timpa data paling lama
-    idx = bufHead;
-    bufHead = (bufHead + 1) % BUF_KAPASITAS;
-  } else {
-    bufCount++;
-  }
-  SampelBuf& s = bufOffline[idx];
-  s.seq = seqCounter;
-  s.uptime = millis() / 1000;
-  s.temp = lastT;
-  s.hum = lastH;
-  s.ldr = lastLdrPersen;
-  s.ldr_adc = lastLdr;
-  s.lv_h = lvLembap;
-  s.lv_l = lvCahaya;
-  s.dht_error = dhtError;
-  s.led_merah = merahLogis;
-  s.led_kuning = kuningLogis;
-  s.buzzer = buzzerLogis;
-}
+    idx = bufHead;                                   // Gunakan posisi data paling tua untuk ditimpa
+    bufHead = (bufHead + 1) % BUF_KAPASITAS;         // Geser pointer kepala buffer ke sampel paling tua berikutnya
+  } else {                                           // Jika buffer belum penuh
+    bufCount++;                                      // Tambah jumlah sampel tersimpan di buffer
+  } // Akhir pengecekan kapasitas buffer
+  SampelBuf& s = bufOffline[idx];                    // Ambil referensi ke slot struct target di array bufOffline
+  s.seq = seqCounter;                                // Simpan nomor urut sampel saat ini
+  s.uptime = millis() / 1000;                        // Simpan waktu aktif perangkat dalam satuan detik
+  s.temp = lastT;                                    // Simpan nilai suhu terakhir
+  s.hum = lastH;                                     // Simpan nilai kelembapan terakhir
+  s.ldr = lastLdrPersen;                             // Simpan nilai persentase cahaya terakhir
+  s.ldr_adc = lastLdr;                               // Simpan nilai mentah ADC LDR terakhir
+  s.lv_h = lvLembap;                                 // Simpan level status kelembapan
+  s.lv_l = lvCahaya;                                 // Simpan level status cahaya
+  s.dht_error = dhtError;                            // Simpan status error DHT22
+  s.led_merah = merahLogis;                          // Simpan status logis LED merah
+  s.led_kuning = kuningLogis;                        // Simpan status logis LED kuning
+  s.buzzer = buzzerLogis;                            // Simpan status logis buzzer
+} // Akhir fungsi simpanBuffer
 
 // Data JSON untuk dashboard / Flask / aplikasi lain
-void handleData() {
-  lastClientFetch = millis();
-  bool muted = isBuzzerMuted(lastClientFetch);
-  String json = "{\"device_id\":\"";
-  json += deviceId;
-  json += "\",\"seq\":" + String(seqCounter);
-  json += ",\"temp\":";
-  json += isnan(lastT) ? String("null") : String(lastT, 1);
-  json += ",\"hum\":";
-  json += isnan(lastH) ? String("null") : String(lastH, 1);
-  json += ",\"ldr\":" + String(lastLdrPersen, 1);
-  json += ",\"ldr_adc\":" + String(lastLdr);
-  json += ",\"h_lo\":" + String(H_BAWAH, 1);
-  json += ",\"h_hi\":" + String(H_ATAS, 1);
-  json += ",\"h_bahaya\":" + String(H_BAHAYA, 1);
-  json += ",\"l50\":" + String(LDR_PERSEN_50LUX, 1);
-  json += ",\"l300\":" + String(LDR_PERSEN_300LUX, 1);
-  json += String(",\"lcal\":") + (LDR_TERKALIBRASI ? "true" : "false");
-  json += ",\"uptime\":" + String(lastClientFetch / 1000);
-  json += ",\"rssi\":" + String(WiFi.RSSI());
-  json += ",\"lv_h\":" + String(lvLembap);
-  json += ",\"lv_l\":" + String(lvCahaya);
-  json += String(",\"dht_error\":") + (dhtError ? "true" : "false");
-  json += String(",\"led_merah\":") + (merahLogis ? "true" : "false");
-  json += String(",\"led_kuning\":") + (kuningLogis ? "true" : "false");
-  json += String(",\"buzzer\":") + (buzzerLogis ? "true" : "false");
-  json += String(",\"buzzer_muted\":") + (muted ? "true" : "false");
-  json += String(",\"mode_malam\":") + (modeMalam ? "true" : "false");
-  json += String(",\"mode_demo\":") + (modeDemo ? "true" : "false");
-  json += ",\"buf_count\":" + String(bufCount);
-  json += "}";
-  server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.sendHeader("Cache-Control", "no-store");
-  server.send(200, "application/json", json);
-}
+void handleData() {                                  // Handler endpoint GET /data untuk mengirim telemetri terkini dalam JSON
+  lastClientFetch = millis();                        // Catat waktu terakhir klien mengambil data agar buffer offline tahu klien aktif
+  bool muted = isBuzzerMuted(lastClientFetch);       // Cek apakah buzzer sedang disenyapkan saat ini
+  String json = "{\"device_id\":\"";                 // Mulai menyusun objek JSON dengan field device_id
+  json += deviceId;                                  // Masukkan ID unik perangkat
+  json += "\",\"seq\":" + String(seqCounter);        // Tambahkan nomor urut sampel pembacaan
+  json += ",\"temp\":";                              // Tambahkan kunci nilai suhu
+  json += isnan(lastT) ? String("null") : String(lastT, 1); // Tulis null jika DHT gagal, atau angka suhu 1 desimal
+  json += ",\"hum\":";                               // Tambahkan kunci nilai kelembapan
+  json += isnan(lastH) ? String("null") : String(lastH, 1); // Tulis null jika DHT gagal, atau angka kelembapan 1 desimal
+  json += ",\"ldr\":" + String(lastLdrPersen, 1);    // Tambahkan persentase cahaya skala logaritmik
+  json += ",\"ldr_adc\":" + String(lastLdr);         // Tambahkan nilai mentah ADC sensor LDR
+  json += ",\"h_lo\":" + String(H_BAWAH, 1);         // Tambahkan batas bawah kelembapan
+  json += ",\"h_hi\":" + String(H_ATAS, 1);          // Tambahkan batas atas aman kelembapan
+  json += ",\"h_bahaya\":" + String(H_BAHAYA, 1);    // Tambahkan batas bahaya kelembapan
+  json += ",\"l50\":" + String(LDR_PERSEN_50LUX, 1); // Tambahkan ambang persentase cahaya untuk 50 lux
+  json += ",\"l300\":" + String(LDR_PERSEN_300LUX, 1); // Tambahkan ambang persentase cahaya untuk 300 lux
+  json += String(",\"lcal\":") + (LDR_TERKALIBRASI ? "true" : "false"); // Tambahkan status kalibrasi LDR
+  json += ",\"uptime\":" + String(lastClientFetch / 1000); // Tambahkan durasi nyala ESP32 dalam detik
+  json += ",\"rssi\":" + String(WiFi.RSSI());        // Tambahkan kekuatan sinyal WiFi (dBm)
+  json += ",\"lv_h\":" + String(lvLembap);           // Tambahkan level kelembapan (0, 1, atau 2)
+  json += ",\"lv_l\":" + String(lvCahaya);           // Tambahkan level cahaya (0, 1, atau 2)
+  json += String(",\"dht_error\":") + (dhtError ? "true" : "false"); // Tambahkan status gangguan sensor DHT22
+  json += String(",\"led_merah\":") + (merahLogis ? "true" : "false"); // Tambahkan status logis LED merah
+  json += String(",\"led_kuning\":") + (kuningLogis ? "true" : "false"); // Tambahkan status logis LED kuning
+  json += String(",\"buzzer\":") + (buzzerLogis ? "true" : "false"); // Tambahkan status logis buzzer
+  json += String(",\"buzzer_muted\":") + (muted ? "true" : "false"); // Tambahkan status apakah buzzer sedang di-mute
+  json += String(",\"mode_malam\":") + (modeMalam ? "true" : "false"); // Tambahkan status aktif tidaknya Mode Malam
+  json += String(",\"mode_demo\":") + (modeDemo ? "true" : "false"); // Tambahkan status aktif tidaknya Mode Demo
+  json += ",\"buf_count\":" + String(bufCount);      // Tambahkan jumlah sampel yang mengantre di buffer offline
+  json += "}";                                       // Tutup objek JSON
+  server.sendHeader("Access-Control-Allow-Origin", "*"); // Izinkan akses lintas domain (CORS)
+  server.sendHeader("Cache-Control", "no-store");    // Cegah caching agar data sensor selalu segar
+  server.send(200, "application/json", json);        // Kirim respons JSON dengan kode 200 OK
+} // Akhir fungsi handleData
 
 // Ganti antara Mode Demo (15 dtk, cepat) dan Mode Harian (5 menit, tahan 10 dtk) tanpa upload ulang
 // Cara pakai: POST /mode?harian=1 atau POST /mode?demo=1
-void handleMode() {
-  if (!cekApiKey()) return;
-  if (server.hasArg("harian") && server.arg("harian") == "1") {
-    modeDemo = false;
-  } else if (server.hasArg("demo") && server.arg("demo") == "1") {
-    modeDemo = true;
-  } else {
-    modeDemo = !modeDemo;
-  }
+void handleMode() {                                  // Handler endpoint POST /mode untuk beralih antara Mode Demo dan Mode Harian
+  if (!cekApiKey()) return;                          // Validasi X-API-Key sebelum mengubah mode
+  if (server.hasArg("harian") && server.arg("harian") == "1") { // Jika parameter harian=1 dikirim
+    modeDemo = false;                                // Aktifkan Mode Harian
+  } else if (server.hasArg("demo") && server.arg("demo") == "1") { // Jika parameter demo=1 dikirim
+    modeDemo = true;                                 // Aktifkan Mode Demo
+  } else {                                           // Jika tidak ada parameter spesifik, balikkan mode saat ini (toggle)
+    modeDemo = !modeDemo;                            // Tukar antara Mode Demo dan Mode Harian
+  } // Akhir pemilihan mode
   // Reset penghitung tahan agar transisi mode langsung bersih
-  tahanLembap = 0;
-  tahanCahaya = 0;
-  unsigned long intervalDtk = (modeDemo ? BUZZER_CAHAYA_DEMO_MS : BUZZER_CAHAYA_HARIAN_MS) / 1000UL;
-  int tahanDtk = (modeDemo ? TAHAN_DEMO_SIKLUS : TAHAN_HARIAN_SIKLUS) * 2;
+  tahanLembap = 0;                                   // Nolkan penghitung siklus tahan kelembapan
+  tahanCahaya = 0;                                   // Nolkan penghitung siklus tahan cahaya
+  unsigned long intervalDtk = (modeDemo ? BUZZER_CAHAYA_DEMO_MS : BUZZER_CAHAYA_HARIAN_MS) / 1000UL; // Hitung interval pengingat dalam detik
+  int tahanDtk = (modeDemo ? TAHAN_DEMO_SIKLUS : TAHAN_HARIAN_SIKLUS) * 2; // Hitung durasi tahan bahaya dalam detik (asumsi baca tiap 2 dtk)
+  // Susun JSON konfirmasi mode aktif beserta nilai interval dan durasi tahannya
   String json = String("{\"mode\":\"") + (modeDemo ? "demo" : "harian") +
-                "\",\"interval_cahaya_dtk\":" + String(intervalDtk) +
-                ",\"tahan_dtk\":" + String(tahanDtk) + "}";
-  server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.sendHeader("Cache-Control", "no-store");
-  server.send(200, "application/json", json);
-}
+                "\",\"interval_cahaya_dtk\":" + String(intervalDtk) + // Sisipkan nilai interval pengingat cahaya
+                ",\"tahan_dtk\":" + String(tahanDtk) + "}"; // Sisipkan nilai durasi tahan bahaya
+  server.sendHeader("Access-Control-Allow-Origin", "*"); // Izinkan CORS
+  server.sendHeader("Cache-Control", "no-store");    // Nonaktifkan cache respons
+  server.send(200, "application/json", json);        // Kirim respons JSON konfigurasi mode terbaru
+} // Akhir fungsi handleMode
 
 // Langkah 1 dari 2-Step Handshake: kirim seluruh sampel buffer offline TANPA langsung menghapusnya.
 // Data di RAM ESP32 baru boleh dihapus setelah server mengonfirmasi simpan via /buffer/ack?upto_seq=...
-void handleBuffer() {
-  lastClientFetch = millis();
-  unsigned long lastSeq = 0;
-  String json = "{\"device_id\":\"";
-  json += deviceId;
-  json += "\",\"count\":" + String(bufCount);
-  String itemsJson = ",\"items\":[";
-  for (int i = 0; i < bufCount; i++) {
-    int idx = (bufHead + i) % BUF_KAPASITAS;
-    const SampelBuf& s = bufOffline[idx];
-    if (s.seq > lastSeq) lastSeq = s.seq;
-    if (i > 0) itemsJson += ",";
-    itemsJson += "{\"seq\":" + String(s.seq);
-    itemsJson += ",\"uptime\":" + String(s.uptime);
-    itemsJson += ",\"temp\":";
-    itemsJson += isnan(s.temp) ? String("null") : String(s.temp, 1);
-    itemsJson += ",\"hum\":";
-    itemsJson += isnan(s.hum) ? String("null") : String(s.hum, 1);
-    itemsJson += ",\"ldr\":" + String(s.ldr, 1);
-    itemsJson += ",\"ldr_adc\":" + String(s.ldr_adc);
-    itemsJson += ",\"lv_h\":" + String(s.lv_h);
-    itemsJson += ",\"lv_l\":" + String(s.lv_l);
-    itemsJson += String(",\"dht_error\":") + (s.dht_error ? "true" : "false");
-    itemsJson += String(",\"led_merah\":") + (s.led_merah ? "true" : "false");
-    itemsJson += String(",\"led_kuning\":") + (s.led_kuning ? "true" : "false");
-    itemsJson += String(",\"buzzer\":") + (s.buzzer ? "true" : "false") + "}";
-  }
-  itemsJson += "]}";
-  json += ",\"last_seq\":" + String(lastSeq) + itemsJson;
-  server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.sendHeader("Cache-Control", "no-store");
-  server.send(200, "application/json", json);
-}
+void handleBuffer() {                                // Handler endpoint GET /buffer untuk mengirim isi ring buffer offline
+  lastClientFetch = millis();                        // Perbarui penanda waktu akses klien terakhir
+  unsigned long lastSeq = 0;                         // Menyimpan nomor urut (seq) terbesar dari seluruh item buffer
+  String json = "{\"device_id\":\"";                 // Mulai menyusun JSON respons dengan device_id
+  json += deviceId;                                  // Masukkan ID perangkat
+  json += "\",\"count\":" + String(bufCount);        // Masukkan jumlah total sampel yang ada di buffer
+  String itemsJson = ",\"items\":[";                 // Mulai array JSON untuk menampung seluruh item sampel
+  for (int i = 0; i < bufCount; i++) {               // Iterasi semua sampel dari indeks terlama hingga terbaru
+    int idx = (bufHead + i) % BUF_KAPASITAS;         // Hitung posisi indeks melingkar di array bufOffline
+    const SampelBuf& s = bufOffline[idx];            // Ambil referensi baca-saja ke sampel pada indeks idx
+    if (s.seq > lastSeq) lastSeq = s.seq;            // Perbarui lastSeq jika nomor urut sampel ini lebih besar
+    if (i > 0) itemsJson += ",";                     // Tambahkan pemisah koma antar objek JSON setelah elemen pertama
+    itemsJson += "{\"seq\":" + String(s.seq);        // Tambahkan nomor urut sampel
+    itemsJson += ",\"uptime\":" + String(s.uptime);  // Tambahkan uptime sampel (detik)
+    itemsJson += ",\"temp\":";                       // Tambahkan kunci suhu
+    itemsJson += isnan(s.temp) ? String("null") : String(s.temp, 1); // Tulis null atau suhu 1 desimal
+    itemsJson += ",\"hum\":";                        // Tambahkan kunci kelembapan
+    itemsJson += isnan(s.hum) ? String("null") : String(s.hum, 1); // Tulis null atau kelembapan 1 desimal
+    itemsJson += ",\"ldr\":" + String(s.ldr, 1);     // Tambahkan persentase cahaya
+    itemsJson += ",\"ldr_adc\":" + String(s.ldr_adc); // Tambahkan nilai ADC LDR
+    itemsJson += ",\"lv_h\":" + String(s.lv_h);       // Tambahkan level kelembapan
+    itemsJson += ",\"lv_l\":" + String(s.lv_l);       // Tambahkan level cahaya
+    itemsJson += String(",\"dht_error\":") + (s.dht_error ? "true" : "false"); // Tambahkan flag error DHT22
+    itemsJson += String(",\"led_merah\":") + (s.led_merah ? "true" : "false"); // Tambahkan status LED merah
+    itemsJson += String(",\"led_kuning\":") + (s.led_kuning ? "true" : "false"); // Tambahkan status LED kuning
+    itemsJson += String(",\"buzzer\":") + (s.buzzer ? "true" : "false") + "}"; // Tambahkan status buzzer dan tutup objek item
+  } // Akhir loop penyusunan item buffer
+  itemsJson += "]}";                                 // Tutup array items dan objek JSON utama
+  json += ",\"last_seq\":" + String(lastSeq) + itemsJson; // Gabungkan field last_seq dan daftar items ke JSON utama
+  server.sendHeader("Access-Control-Allow-Origin", "*"); // Tambahkan header CORS
+  server.sendHeader("Cache-Control", "no-store");    // Nonaktifkan cache pada endpoint buffer
+  server.send(200, "application/json", json);        // Kirim seluruh isi buffer offline ke server/klien
+} // Akhir fungsi handleBuffer
 
 // Langkah 2 dari 2-Step Handshake: server mengirim POST ACK setelah data aman tersimpan di riwayat.db
 // Hanya menghapus sampel yang nomor urutnya <= upto_seq agar sampel baru yang masuk di tengah jalan tidak ikut terhapus
-void handleBufferAck() {
-  if (!cekApiKey()) return;
-  lastClientFetch = millis();
-  if (!server.hasArg("upto_seq")) {
-    server.send(400, "application/json", "{\"error\":\"parameter upto_seq wajib diisi\"}");
-    return;
-  }
-  unsigned long uptoSeq = (unsigned long)server.arg("upto_seq").toInt();
-  int dihapus = 0;
-  while (bufCount > 0 && bufOffline[bufHead].seq <= uptoSeq) {
-    bufHead = (bufHead + 1) % BUF_KAPASITAS;
-    bufCount--;
-    dihapus++;
-  }
-  if (bufCount == 0) bufHead = 0;
+void handleBufferAck() {                             // Handler endpoint POST /buffer/ack untuk mengonfirmasi penghapusan buffer
+  if (!cekApiKey()) return;                          // Wajibkan API Key agar pihak luar tidak bisa menghapus buffer sembarangan
+  lastClientFetch = millis();                        // Perbarui waktu akses klien terakhir
+  if (!server.hasArg("upto_seq")) {                  // Periksa apakah parameter upto_seq disertakan
+    server.send(400, "application/json", "{\"error\":\"parameter upto_seq wajib diisi\"}"); // Kirim error 400 jika parameter hilang
+    return;                                          // Hentikan eksekusi handler
+  } // Akhir validasi parameter upto_seq
+  unsigned long uptoSeq = (unsigned long)server.arg("upto_seq").toInt(); // Konversi parameter upto_seq ke unsigned long
+  int dihapus = 0;                                   // Penghitung jumlah sampel yang berhasil dihapus dari buffer
+  while (bufCount > 0 && bufOffline[bufHead].seq <= uptoSeq) { // Hapus berurutan selama kepala buffer <= uptoSeq
+    bufHead = (bufHead + 1) % BUF_KAPASITAS;         // Majukan pointer kepala ring buffer satu langkah
+    bufCount--;                                      // Kurangi jumlah sampel tersimpan di buffer
+    dihapus++;                                       // Tambah hitungan sampel yang dihapus
+  } // Akhir loop penghapusan sampel terkonfirmasi
+  if (bufCount == 0) bufHead = 0;                    // Kembalikan bufHead ke indeks 0 bila seluruh buffer sudah kosong
 
-  String json = "{\"status\":\"ACK_OK\",\"device_id\":\"";
-  json += deviceId;
-  json += "\",\"upto_seq\":" + String(uptoSeq);
-  json += ",\"dihapus\":" + String(dihapus);
-  json += ",\"sisa_buffer\":" + String(bufCount) + "}";
-  server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.sendHeader("Cache-Control", "no-store");
-  server.send(200, "application/json", json);
-}
+  String json = "{\"status\":\"ACK_OK\",\"device_id\":\""; // Susun JSON konfirmasi penghapusan buffer
+  json += deviceId;                                  // Sertakan ID unik perangkat
+  json += "\",\"upto_seq\":" + String(uptoSeq);      // Sertakan batas seq yang diakui
+  json += ",\"dihapus\":" + String(dihapus);         // Sertakan jumlah sampel yang dihapus
+  json += ",\"sisa_buffer\":" + String(bufCount) + "}"; // Sertakan jumlah sisa sampel di buffer
+  server.sendHeader("Access-Control-Allow-Origin", "*"); // Izinkan CORS
+  server.sendHeader("Cache-Control", "no-store");    // Nonaktifkan cache respons
+  server.send(200, "application/json", json);        // Kirim respons JSON konfirmasi ACK ke server
+} // Akhir fungsi handleBufferAck
 
-void mulaiModeSetup() {
-  setupMode = true;
-  WiFi.disconnect(true, false);
-  WiFi.mode(WIFI_AP_STA);
-  WiFi.softAP(AP_SETUP_SSID);
+void mulaiModeSetup() {                              // Fungsi mengaktifkan Access Point sementara untuk Setup Portal
+  setupMode = true;                                  // Tandai bahwa ESP32 kini berada dalam Mode Setup
+  WiFi.disconnect(true, false);                      // Putuskan koneksi STA yang sedang berjalan tanpa menghapus konfigurasi NVS
+  WiFi.mode(WIFI_AP_STA);                            // Aktifkan mode ganda AP+STA agar portal konfigurasi bisa diakses langsung
+  WiFi.softAP(AP_SETUP_SSID);                        // Pancarkan jaringan WiFi Setup Portal dengan SSID SmartBookshelf-Setup
 
-  const char* headerKeys[] = {"X-API-Key"};
-  server.collectHeaders(headerKeys, 1);
+  const char* headerKeys[] = {"X-API-Key"};          // Daftar header HTTP khusus yang perlu dikumpulkan WebServer
+  server.collectHeaders(headerKeys, 1);              // Instruksikan WebServer untuk membaca header X-API-Key
 
-  server.on("/", HTTP_GET, handleSetupPage);
-  server.on("/setup", HTTP_GET, handleSetupPage);
-  server.on("/setup", HTTP_POST, handleSetupSave);
-  server.on("/data", HTTP_GET, handleData);
-  server.begin();
+  server.on("/", HTTP_GET, handleSetupPage);         // Arahkan rute utama "/" ke halaman form setup
+  server.on("/setup", HTTP_GET, handleSetupPage);    // Arahkan GET /setup ke halaman form setup
+  server.on("/setup", HTTP_POST, handleSetupSave);   // Arahkan POST /setup untuk menyimpan kredensial baru
+  server.on("/data", HTTP_GET, handleData);          // Tetap sediakan GET /data selama mode setup berlangsung
+  server.begin();                                    // Mulai jalankan web server HTTP pada port 80
 
-  Serial.println("=== MODE SETUP WIFI AKTIF ===");
-  Serial.print("1. Sambungkan HP/laptop ke WiFi: ");
-  Serial.println(AP_SETUP_SSID);
-  Serial.print("2. Buka browser ke: http://");
-  Serial.println(WiFi.softAPIP());
-}
+  Serial.println("=== MODE SETUP WIFI AKTIF ===");   // Cetak penanda dimulainya Mode Setup ke Serial Monitor
+  Serial.print("1. Sambungkan HP/laptop ke WiFi: "); // Cetak langkah pertama panduan setup
+  Serial.println(AP_SETUP_SSID);                     // Cetak nama SSID WiFi Setup Portal
+  Serial.print("2. Buka browser ke: http://");       // Cetak langkah kedua panduan setup
+  Serial.println(WiFi.softAPIP());                   // Cetak alamat IP Access Point (umumnya 192.168.4.1)
+} // Akhir fungsi mulaiModeSetup
 
-void startNetwork() {
-  ArduinoOTA.setHostname(hostName);
-  if (otaPass.length() > 0) ArduinoOTA.setPassword(otaPass.c_str());
-  ArduinoOTA.onStart([]() { logLine("OTA: mulai upload..."); });
-  ArduinoOTA.onEnd([]() { logLine("OTA: selesai, restart"); });
-  ArduinoOTA.onError([](ota_error_t e) { logLine("OTA error: " + String((int)e)); });
-  ArduinoOTA.begin();
+void startNetwork() {                                // Fungsi memulai OTA, semua rute WebServer, dan Telnet setelah WiFi terhubung
+  ArduinoOTA.setHostname(hostName);                  // Atur nama host mDNS/OTA perangkat di jaringan lokal
+  if (otaPass.length() > 0) ArduinoOTA.setPassword(otaPass.c_str()); // Pasang kata sandi OTA jika dikonfigurasi
+  ArduinoOTA.onStart([]() { logLine("OTA: mulai upload..."); }); // Callback log saat pembaruan firmware OTA dimulai
+  ArduinoOTA.onEnd([]() { logLine("OTA: selesai, restart"); }); // Callback log saat pembaruan OTA selesai
+  ArduinoOTA.onError([](ota_error_t e) { logLine("OTA error: " + String((int)e)); }); // Callback log bila terjadi galat OTA
+  ArduinoOTA.begin();                                // Aktifkan layanan penerima pembaruan firmware OTA
 
   // Daftarkan header X-API-Key agar WebServer ESP32 mau membacanya
-  const char* headerKeys[] = {"X-API-Key"};
-  server.collectHeaders(headerKeys, 1);
+  const char* headerKeys[] = {"X-API-Key"};          // Array nama header yang harus disimpan WebServer
+  server.collectHeaders(headerKeys, 1);              // Aktifkan pengumpulan header X-API-Key pada tiap request
 
-  server.on("/", HTTP_GET, handleRoot);
-  server.on("/tes", HTTP_GET, handleTes);
-  server.on("/fyi", HTTP_GET, handleFyi);
-  server.on("/data", HTTP_GET, handleData);
-  server.on("/buffer", HTTP_GET, handleBuffer);
-  server.on("/setup", HTTP_GET, handleSetupPage);
-  server.on("/setup", HTTP_POST, handleSetupSave);
+  server.on("/", HTTP_GET, handleRoot);              // Daftarkan rute GET / untuk halaman dashboard utama
+  server.on("/tes", HTTP_GET, handleTes);            // Daftarkan rute GET /tes untuk halaman diagnostik sederhana
+  server.on("/fyi", HTTP_GET, handleFyi);            // Daftarkan rute GET /fyi untuk halaman edukasi batas penyimpanan
+  server.on("/data", HTTP_GET, handleData);          // Daftarkan rute GET /data untuk pembacaan JSON terkini
+  server.on("/buffer", HTTP_GET, handleBuffer);      // Daftarkan rute GET /buffer untuk mengambil sampel offline
+  server.on("/setup", HTTP_GET, handleSetupPage);    // Daftarkan rute GET /setup untuk form pengaturan saat online
+  server.on("/setup", HTTP_POST, handleSetupSave);   // Daftarkan rute POST /setup untuk menyimpan perubahan pengaturan
 
   // Endpoint yang mengubah kondisi atau menghapus buffer wajib memakai metode POST + X-API-Key
-  server.on("/buffer/ack", HTTP_POST, handleBufferAck);
-  server.on("/buffer/ack", HTTP_OPTIONS, handleCorsOptions);
-  server.on("/uji", HTTP_POST, handleUji);
-  server.on("/uji", HTTP_OPTIONS, handleCorsOptions);
-  server.on("/mute", HTTP_POST, handleMute);
-  server.on("/mute", HTTP_OPTIONS, handleCorsOptions);
-  server.on("/mode", HTTP_POST, handleMode);
-  server.on("/mode", HTTP_OPTIONS, handleCorsOptions);
-  server.begin();
+  server.on("/buffer/ack", HTTP_POST, handleBufferAck); // Daftarkan POST /buffer/ack untuk mengosongkan buffer terkonfirmasi
+  server.on("/buffer/ack", HTTP_OPTIONS, handleCorsOptions); // Daftarkan preflight CORS untuk /buffer/ack
+  server.on("/uji", HTTP_POST, handleUji);           // Daftarkan POST /uji untuk pengujian aktuator manual
+  server.on("/uji", HTTP_OPTIONS, handleCorsOptions); // Daftarkan preflight CORS untuk /uji
+  server.on("/mute", HTTP_POST, handleMute);         // Daftarkan POST /mute untuk menyenyapkan buzzer
+  server.on("/mute", HTTP_OPTIONS, handleCorsOptions); // Daftarkan preflight CORS untuk /mute
+  server.on("/mode", HTTP_POST, handleMode);         // Daftarkan POST /mode untuk mengganti Mode Demo/Harian
+  server.on("/mode", HTTP_OPTIONS, handleCorsOptions); // Daftarkan preflight CORS untuk /mode
+  server.begin();                                    // Jalankan server HTTP pada port 80
 
-  if (TELNET_AKTIF) {
-    telnetServer.begin();
-    telnetServer.setNoDelay(true);
-  }
+  if (TELNET_AKTIF) {                                // Jika fitur Telnet diaktifkan di konfigurasi
+    telnetServer.begin();                            // Mulai dengarkan koneksi Telnet pada port 23
+    telnetServer.setNoDelay(true);                   // Matikan algoritma Nagle agar baris log terkirim seketika
+  } // Akhir inisialisasi Telnet
 
-  netStarted = true;
-  Serial.print("WiFi OK. IP: ");
-  Serial.println(WiFi.localIP());
-  Serial.println("Device ID: " + deviceId);
-  Serial.println("Dashboard: http://" + WiFi.localIP().toString());
-  Serial.println("Setup    : http://" + WiFi.localIP().toString() + "/setup");
-  Serial.println("JSON     : http://" + WiFi.localIP().toString() + "/data");
-  Serial.println("Buffer   : http://" + WiFi.localIP().toString() + "/buffer");
-  Serial.println("API Key  : " + String(apiKey.length() > 0 ? "AKTIF" : "BELUM DISETEL"));
-  if (TELNET_AKTIF) Serial.println("Telnet   : " + WiFi.localIP().toString() + " port 23");
-}
+  netStarted = true;                                 // Tandai bahwa layanan jaringan sudah berjalan
+  Serial.print("WiFi OK. IP: ");                     // Cetak label alamat IP ke Serial
+  Serial.println(WiFi.localIP());                    // Cetak alamat IP lokal yang diperoleh ESP32
+  Serial.println("Device ID: " + deviceId);          // Cetak ID unik perangkat ke Serial
+  Serial.println("Dashboard: http://" + WiFi.localIP().toString()); // Cetak URL dashboard utama
+  Serial.println("Setup    : http://" + WiFi.localIP().toString() + "/setup"); // Cetak URL halaman setup
+  Serial.println("JSON     : http://" + WiFi.localIP().toString() + "/data"); // Cetak URL endpoint data JSON
+  Serial.println("Buffer   : http://" + WiFi.localIP().toString() + "/buffer"); // Cetak URL endpoint buffer offline
+  Serial.println("API Key  : " + String(apiKey.length() > 0 ? "AKTIF" : "BELUM DISETEL")); // Cetak status aktif API Key
+  if (TELNET_AKTIF) Serial.println("Telnet   : " + WiFi.localIP().toString() + " port 23"); // Cetak alamat Telnet jika aktif
+} // Akhir fungsi startNetwork
 
-void readSensors() {
-  seqCounter++;
-  lastT = dht.readTemperature();
-  lastH = dht.readHumidity();
+void readSensors() {                                 // Fungsi membaca sensor DHT22 dan LDR, memperbarui aktuator, dan mengisi buffer
+  seqCounter++;                                      // Naikkan nomor urut pembacaan sensor sebesar 1
+  lastT = dht.readTemperature();                     // Baca nilai suhu udara (Celsius) dari sensor DHT22
+  lastH = dht.readHumidity();                        // Baca nilai kelembapan relatif (%) dari sensor DHT22
 
   // Rata-rata 16 bacaan supaya angka LDR tidak loncat-loncat
-  long sum = 0;
-  for (int i = 0; i < 16; i++) sum += analogRead(PIN_LDR);
-  lastLdr = sum / 16;
+  long sum = 0;                                      // Akumulator penjumlahan 16 pembacaan ADC LDR
+  for (int i = 0; i < 16; i++) sum += analogRead(PIN_LDR); // Baca pin analog LDR sebanyak 16 kali dan jumlahkan
+  lastLdr = sum / 16;                                // Hitung nilai rata-rata ADC LDR untuk meredam noise
 
-  lastLdrPersen = hitungPersenLogaritmik(lastLdr);
-  hitungAktuator();
+  lastLdrPersen = hitungPersenLogaritmik(lastLdr);   // Konversi nilai rata-rata ADC menjadi persentase cahaya logaritmik
+  hitungAktuator();                                  // Evaluasi level bahaya dan jadwalkan bunyi buzzer berdasarkan bacaan baru
 
-  unsigned long now = millis();
+  unsigned long now = millis();                      // Ambil waktu saat ini dalam milidetik
+  // Anggap tanpa klien bila WiFi terputus atau belum ada yang mengambil data selama >= 10 detik
   bool tanpaKlien = (WiFi.status() != WL_CONNECTED) || ((unsigned long)(now - lastClientFetch) >= 10000UL);
-  if (tanpaKlien && (unsigned long)(now - lastBufSave) >= 10000UL) {
-    simpanBuffer();
-    lastBufSave = now;
-  }
+  if (tanpaKlien && (unsigned long)(now - lastBufSave) >= 10000UL) { // Simpan ke buffer tiap 10 detik saat tidak ada klien aktif
+    simpanBuffer();                                  // Masukkan satu sampel snapshot ke ring buffer offline
+    lastBufSave = now;                               // Catat waktu penyimpanan buffer terakhir
+  } // Akhir kondisi penyimpanan buffer offline
 
-  if (isnan(lastT) || isnan(lastH)) {
-    logLine("DHT22 GAGAL dibaca");
-  } else {
-    char buf[96];
+  if (isnan(lastT) || isnan(lastH)) {                // Jika sensor DHT22 gagal mengembalikan angka valid
+    logLine("DHT22 GAGAL dibaca");                   // Catat pesan galat sensor ke Serial/Telnet
+  } else {                                           // Jika pembacaan DHT22 berhasil
+    char buf[96];                                    // Siapkan buffer teks untuk format log sensor
+    // Format ringkasan suhu, kelembapan, dan cahaya ke dalam satu baris log
     snprintf(buf, sizeof(buf), "Suhu: %.1f C | Lembap: %.1f %% | Cahaya: %.1f %% (ADC: %d)",
-             lastT, lastH, lastLdrPersen, lastLdr);
-    logLine(buf);
-  }
-}
+             lastT, lastH, lastLdrPersen, lastLdr);  // Argumen nilai sensor untuk snprintf
+    logLine(buf);                                    // Cetak baris log pembacaan sensor ke Serial dan Telnet
+  } // Akhir cabang pelaporan hasil sensor
+} // Akhir fungsi readSensors
 
-void setup() {
-  Serial.begin(115200);
-  dht.begin();
-  Serial.println("Tes sensor dimulai");
+void setup() {                                       // Fungsi inisialisasi utama ESP32 yang berjalan sekali saat boot
+  Serial.begin(115200);                              // Mulai komunikasi Serial USB pada baud rate 115200 bps
+  dht.begin();                                       // Inisialisasi sensor DHT22
+  Serial.println("Tes sensor dimulai");              // Cetak pesan awal ke Serial Monitor
 
-  pinMode(PIN_TOMBOL_BOOT, INPUT_PULLUP);
-  pinMode(PIN_LED_MERAH, OUTPUT);
-  pinMode(PIN_LED_KUNING, OUTPUT);
-  pinMode(PIN_BUZZER, OUTPUT);
+  pinMode(PIN_TOMBOL_BOOT, INPUT_PULLUP);            // Atur pin tombol BOOT sebagai input dengan pull-up internal
+  pinMode(PIN_LED_MERAH, OUTPUT);                    // Atur pin LED merah sebagai output
+  pinMode(PIN_LED_KUNING, OUTPUT);                   // Atur pin LED kuning sebagai output
+  pinMode(PIN_BUZZER, OUTPUT);                       // Atur pin buzzer aktif sebagai output
   // LED langsung memakai analogWrite agar kanal PWM ESP32 terpasang konsisten sejak awal
-  analogWrite(PIN_LED_MERAH, 0);
-  analogWrite(PIN_LED_KUNING, 0);
-  digitalWrite(PIN_BUZZER, LOW);
+  analogWrite(PIN_LED_MERAH, 0);                     // Matikan LED merah via PWM pada posisi awal
+  analogWrite(PIN_LED_KUNING, 0);                    // Matikan LED kuning via PWM pada posisi awal
+  digitalWrite(PIN_BUZZER, LOW);                     // Pastikan buzzer dalam kondisi mati (LOW) saat awal nyala
 
   // Tes singkat saat menyala: merah redup, kuning redup, lalu bip buzzer
-  analogWrite(PIN_LED_MERAH, LED_PWM_SIANG);  delay(300); analogWrite(PIN_LED_MERAH, 0);
-  analogWrite(PIN_LED_KUNING, LED_PWM_SIANG); delay(300); analogWrite(PIN_LED_KUNING, 0);
-  if (BUZZER_AKTIF) { digitalWrite(PIN_BUZZER, HIGH); delay(120); digitalWrite(PIN_BUZZER, LOW); }
+  analogWrite(PIN_LED_MERAH, LED_PWM_SIANG);  delay(300); analogWrite(PIN_LED_MERAH, 0); // Nyalakan LED merah 300 ms lalu matikan
+  analogWrite(PIN_LED_KUNING, LED_PWM_SIANG); delay(300); analogWrite(PIN_LED_KUNING, 0); // Nyalakan LED kuning 300 ms lalu matikan
+  if (BUZZER_AKTIF) { digitalWrite(PIN_BUZZER, HIGH); delay(120); digitalWrite(PIN_BUZZER, LOW); } // Bunyikan buzzer 120 ms jika aktif
 
-  WiFi.mode(WIFI_STA);
+  WiFi.mode(WIFI_STA);                               // Atur WiFi ke mode Station (klien) terlebih dahulu
   // Bentuk ID unik otomatis dari 6 digit akhir MAC Address bawaan pabrik agar tidak bentrok jika memakai banyak ESP32
-  uint64_t mac = ESP.getEfuseMac();
-  char idBuf[16];
-  snprintf(idBuf, sizeof(idBuf), "rak-%06X", (uint32_t)((mac >> 24) & 0xFFFFFF));
-  deviceId = String(idBuf);
-  Serial.println("Device ID unik: " + deviceId);
-  WiFi.setHostname(hostName);
+  uint64_t mac = ESP.getEfuseMac();                  // Baca alamat MAC unik 64-bit dari eFuse chip ESP32
+  char idBuf[16];                                    // Siapkan buffer teks untuk merangkai ID perangkat
+  snprintf(idBuf, sizeof(idBuf), "rak-%06X", (uint32_t)((mac >> 24) & 0xFFFFFF)); // Format ID menjadi "rak-XXXXXX" heksadesimal
+  deviceId = String(idBuf);                          // Simpan hasil ID unik ke variabel global deviceId
+  Serial.println("Device ID unik: " + deviceId);     // Cetak ID perangkat unik ke Serial Monitor
+  WiFi.setHostname(hostName);                        // Tetapkan hostname jaringan perangkat
 
-  muatPengaturan();
-  if (wifiSsid.length() == 0) {
-    Serial.println("Belum ada WiFi tersimpan. Membuka Setup Portal...");
-    mulaiModeSetup();
-    return;
-  }
+  muatPengaturan();                                  // Baca SSID, password, API Key, dan password OTA dari flash NVS
+  if (wifiSsid.length() == 0) {                      // Jika belum ada SSID WiFi yang tersimpan
+    Serial.println("Belum ada WiFi tersimpan. Membuka Setup Portal..."); // Cetak pemberitahuan membuka Setup Portal
+    mulaiModeSetup();                                // Jalankan mode Setup Portal AP
+    return;                                          // Hentikan fungsi setup() lebih awal karena sudah masuk mode setup
+  } // Akhir pengecekan SSID kosong
 
-  WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
-  Serial.print("Menyambung ke WiFi ");
-  Serial.print(wifiSsid);
-  int tries = 0;
-  while (WiFi.status() != WL_CONNECTED && tries < 30) {
-    delay(500);
-    Serial.print(".");
-    tries++;
-  }
-  Serial.println();
+  WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());    // Mulai proses penyambungan ke jaringan WiFi tersimpan
+  Serial.print("Menyambung ke WiFi ");               // Cetak awal pesan status koneksi WiFi
+  Serial.print(wifiSsid);                            // Cetak nama SSID WiFi tujuan
+  int tries = 0;                                     // Penghitung jumlah percobaan tunggu koneksi WiFi
+  while (WiFi.status() != WL_CONNECTED && tries < 30) { // Tunggu hingga terhubung atau maksimal 30 kali (15 detik)
+    delay(500);                                      // Tunggu 500 ms tiap iterasi pengecekan status WiFi
+    Serial.print(".");                               // Cetak tanda titik sebagai indikator progres koneksi
+    tries++;                                         // Tambah penghitung percobaan tunggu
+  } // Akhir loop tunggu koneksi WiFi
+  Serial.println();                                  // Cetak baris baru setelah loop tunggu selesai
 
-  if (WiFi.status() == WL_CONNECTED) {
-    startNetwork();
-  } else {
+  if (WiFi.status() == WL_CONNECTED) {               // Jika ESP32 berhasil tersambung ke WiFi
+    startNetwork();                                  // Mulai layanan OTA, web server, dan Telnet
+  } else {                                           // Jika gagal tersambung dalam batas waktu
+    // Cetak pesan gagal koneksi dan buka Setup Portal agar pengguna dapat mengganti WiFi
     Serial.println("WiFi tidak ditemukan. Membuka Setup Portal (tahan tombol BOOT 3 dtk kapan saja untuk ganti WiFi).");
-    mulaiModeSetup();
-  }
-}
+    mulaiModeSetup();                                // Jalankan mode Setup Portal AP sebagai fallback
+  } // Akhir pengecekan hasil koneksi WiFi
+} // Akhir fungsi setup
 
-void loop() {
-  unsigned long now = millis();
+void loop() {                                        // Fungsi loop utama ESP32 yang dijalankan berulang terus-menerus
+  unsigned long now = millis();                      // Ambil waktu saat ini dalam milidetik pada tiap putaran loop
 
   // Jika tombol fisik BOOT (GPIO 0) ditahan 3 detik, buka Setup Portal agar bisa pindah WiFi tanpa upload ulang
-  if (!setupMode) {
-    if (digitalRead(PIN_TOMBOL_BOOT) == LOW) {
-      if (bootTekanMulai == 0) bootTekanMulai = now;
-      else if ((unsigned long)(now - bootTekanMulai) >= 3000UL) {
-        mulaiModeSetup();
-      }
-    } else {
-      bootTekanMulai = 0;
-    }
-  }
+  if (!setupMode) {                                  // Cek tombol BOOT hanya jika belum berada dalam Mode Setup
+    if (digitalRead(PIN_TOMBOL_BOOT) == LOW) {       // Jika tombol BOOT sedang ditekan (logika LOW karena pull-up)
+      if (bootTekanMulai == 0) bootTekanMulai = now; // Catat waktu awal saat tombol pertama kali ditekan
+      else if ((unsigned long)(now - bootTekanMulai) >= 3000UL) { // Jika tombol sudah ditahan selama >= 3 detik
+        mulaiModeSetup();                            // Aktifkan Mode Setup Portal
+      } // Akhir pengecekan durasi tahan 3 detik
+    } else {                                         // Jika tombol BOOT dilepas
+      bootTekanMulai = 0;                            // Reset penanda waktu tekan tombol BOOT
+    } // Akhir pengecekan status tombol BOOT
+  } // Akhir blok pengecekan tombol BOOT
 
-  if (setupMode) {
-    server.handleClient();
-  } else if (WiFi.status() == WL_CONNECTED) {
-    if (!netStarted) startNetwork();
-    ArduinoOTA.handle();
-    server.handleClient();
+  if (setupMode) {                                   // Jika sedang dalam Mode Setup Portal
+    server.handleClient();                           // Layani permintaan HTTP klien untuk halaman setup
+  } else if (WiFi.status() == WL_CONNECTED) {        // Jika dalam mode normal dan WiFi terhubung
+    if (!netStarted) startNetwork();                 // Pastikan layanan jaringan sudah aktif jika baru pulih dari putus WiFi
+    ArduinoOTA.handle();                             // Periksa dan tangani permintaan pembaruan firmware OTA
+    server.handleClient();                           // Layani permintaan HTTP yang masuk ke WebServer
 
-    if (TELNET_AKTIF && telnetServer.hasClient()) {
-      if (telnetClient && telnetClient.connected()) telnetClient.stop();
-      telnetClient = telnetServer.available();
-      telnetClient.println("Terhubung ke ESP32 sensor");
-    }
-  } else if ((unsigned long)(now - lastReconnect) >= 10000UL) {
-    lastReconnect = now;
-    WiFi.reconnect();
-  }
+    if (TELNET_AKTIF && telnetServer.hasClient()) {  // Jika Telnet aktif dan ada klien baru yang mencoba terhubung
+      if (telnetClient && telnetClient.connected()) telnetClient.stop(); // Putus klien Telnet lama sebelum menerima yang baru
+      telnetClient = telnetServer.available();       // Terima koneksi klien Telnet baru
+      telnetClient.println("Terhubung ke ESP32 sensor"); // Kirim pesan sambutan ke klien Telnet
+    } // Akhir penanganan klien Telnet
+  } else if ((unsigned long)(now - lastReconnect) >= 10000UL) { // Jika WiFi terputus dan sudah lewat 10 detik sejak percobaan terakhir
+    lastReconnect = now;                             // Catat waktu percobaan sambung ulang saat ini
+    WiFi.reconnect();                                // Coba sambungkan kembali ke WiFi tersimpan
+  } // Akhir blok manajemen koneksi jaringan
 
-  if ((unsigned long)(now - lastRead) >= 2000UL) {
-    lastRead = now;
-    readSensors();
-  }
+  if ((unsigned long)(now - lastRead) >= 2000UL) {   // Jika sudah berlalu >= 2 detik sejak pembacaan sensor terakhir
+    lastRead = now;                                  // Catat waktu pembacaan sensor saat ini
+    readSensors();                                   // Baca ulang sensor DHT22 dan LDR serta evaluasi aktuator
+  } // Akhir jadwal pembacaan sensor tiap 2 detik
 
-  gerakkanAktuator();
-}
+  gerakkanAktuator();                                // Perbarui kedipan LED PWM dan bunyi buzzer secara non-blocking tiap putaran
+} // Akhir fungsi loop

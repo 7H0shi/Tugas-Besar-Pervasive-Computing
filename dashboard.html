@@ -1,179 +1,326 @@
 <!DOCTYPE html>
+<!-- Membuka elemen akar dokumen HTML dengan bahasa Indonesia -->
 <html lang="id">
+<!-- Bagian kepala dokumen berisi metadata, judul halaman, dan aturan gaya CSS -->
 <head>
+<!-- Menentukan pengkodean karakter UTF-8 agar semua teks dan simbol tampil benar -->
 <meta charset="utf-8">
+<!-- Mengatur viewport agar tata letak responsif di berbagai ukuran layar dan area aman perangkat -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Menentukan judul halaman pada tab browser -->
 <title>Monitor rak buku ESP32</title>
+<!-- Membuka blok CSS internal untuk menata seluruh tampilan dashboard -->
 <style>
+/* Mendefinisikan variabel warna tema terang, skema warna, box-sizing, dan padding area aman vertikal */
 :root{--bg:#F5F6F8;--ink:#1A2230;--mute:#566274;--line:#C9D0DA;--err:#B3261E;
+/* Mendefinisikan warna latar dan aksen kanal suhu, kelembapan, cahaya, serta jarak aman atas/bawah */
 --tb:#FBE2DA;--ta:#B8321F;--hb:#DAE9F7;--ha:#1B67A8;--lb:#F6E9BC;--la:#8A5F00;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* Mengaktifkan variabel warna tema gelap otomatis jika sistem memakai mode gelap dan tema tidak dipaksa terang */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1318;--ink:#ECEFF3;--mute:#9AA6B6;--line:#2B3441;--err:#FF9A90;
+/* Mengatur warna latar dan aksen tiap kanal sensor pada tema gelap otomatis */
 --tb:#35201D;--ta:#FF8E78;--hb:#16293A;--ha:#72BBF4;--lb:#30290F;--la:#F2C54F;color-scheme:dark}}
+/* Mengaktifkan variabel warna tema gelap saat pengguna memilih mode gelap secara manual */
 :root[data-theme="dark"]{--bg:#0F1318;--ink:#ECEFF3;--mute:#9AA6B6;--line:#2B3441;--err:#FF9A90;
+/* Mengatur warna latar dan aksen tiap kanal sensor pada tema gelap manual */
 --tb:#35201D;--ta:#FF8E78;--hb:#16293A;--ha:#72BBF4;--lb:#30290F;--la:#F2C54F;color-scheme:dark}
+/* Memberi jarak scroll atas sesuai area aman perangkat */
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
+/* Menyeragamkan perhitungan dimensi elemen agar border dan padding masuk ke lebar/tinggi total */
 *{box-sizing:border-box}
+/* Memastikan elemen yang memiliki atribut hidden selalu disembunyikan */
 [hidden]{display:none!important}
+/* Mengatur margin nol, warna latar, warna teks utama, dan jenis huruf dasar body */
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 system-ui,-apple-system,sans-serif}
+/* Memberi warna aksen dan kursor pointer pada tautan */
 a{color:var(--ha);cursor:pointer}
+/* Membatasi lebar konten agar terpusat hingga 1040px dengan padding samping minimal 20px */
 .in{padding-inline:max(20px,calc((100% - 1040px)/2))}
+/* Mengatur tata letak header secara fleksibel beserta jarak dan padding vertikal */
 header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;padding-block:28px 22px}
+/* Mengatur ukuran huruf responsif dan ketebalan judul utama */
 h1{font:800 clamp(28px,5vw,40px)/1 system-ui,-apple-system,sans-serif;margin:0}
+/* Mengatur gaya subjudul bagian dengan ukuran 20px dan margin bawah */
 h2.t2{font:700 20px system-ui,-apple-system,sans-serif;margin:0 0 6px}
+/* Mengatur jarak dan warna redup untuk teks status koneksi di header */
 #status{margin:6px 0 0;color:var(--mute);font-size:15px}
+/* Membuat wadah grup tombol pemilih tema dengan bingkai dan sudut membulat */
 .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+/* Menyeragamkan tampilan dasar tombol dan elemen select */
 button,select{font:600 14px system-ui,-apple-system,sans-serif;color:var(--ink);background:transparent;border:0;padding:8px 14px;cursor:pointer}
+/* Menyorot tombol tema yang sedang aktif menggunakan warna teks dan latar terbalik */
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+/* Menampilkan garis luar fokus yang jelas saat navigasi menggunakan keyboard */
 :focus-visible{outline:3px solid var(--ha);outline-offset:2px}
+/* Memberi bingkai, padding, dan garis tepi kiri tebal pada kotak banner dan kotak peringatan */
 #banner,#alerts{margin:0 0 14px;padding:12px 16px;border:1px solid var(--line);border-left:5px solid var(--line)}
+/* Mewarnai garis kiri banner dengan warna error dan menyusun isinya secara fleksibel */
 #banner{border-left-color:var(--err);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+/* Menyembunyikan banner ketika atribut hidden terpasang */
 #banner[hidden]{display:none}
+/* Membatasi lebar teks di dalam banner agar nyaman dibaca */
 #banner p{margin:0;max-width:62ch}
+/* Mengubah warna garis kiri kotak peringatan menjadi merah ketika ada peringatan aktif */
 #alerts.on{border-left-color:var(--err)}
+/* Menghapus margin, padding, dan tanda bullet bawaan daftar di kotak peringatan */
 #alerts ul{margin:0;padding:0;list-style:none}
+/* Memberi jarak antar item daftar peringatan */
 #alerts li+li{margin-top:6px}
+/* Menghilangkan margin dan meredupkan teks informasi di kotak peringatan */
 #alerts p{margin:0;color:var(--mute)}
+/* Memberi bingkai dan sudut membulat pada tombol berkelas .bt */
 .bt{border:1px solid var(--ink);border-radius:8px}
+/* Mengurangi opasitas dan mengubah kursor ketika tombol dinonaktifkan */
 .bt:disabled{opacity:.5;cursor:not-allowed}
+/* Menyusun setiap baris kanal sensor menjadi grid dua kolom: pembacaan dan grafik */
 .chan{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:28px;padding-block:22px;align-items:center}
+/* Menentukan warna latar dan warna aksen masing-masing untuk kanal suhu, kelembapan, dan cahaya */
 .t{background:var(--tb);--ac:var(--ta)}.h{background:var(--hb);--ac:var(--ha)}.l{background:var(--lb);--ac:var(--la)}
+/* Menambahkan garis merah di sisi kiri kartu kanal saat kondisi waspada (lv1) atau bahaya (lv2) */
 .chan.lv1,.chan.lv2{box-shadow:inset 6px 0 0 var(--err)}
+/* Mengatur gaya judul nama kanal sensor agar memakai warna aksen kanal */
 .rd h2{font:600 16px system-ui,-apple-system,sans-serif;margin:0;color:var(--ac)}
+/* Mengecilkan dan meredupkan nama tipe sensor di samping judul kanal */
 .rd small{font-weight:400;color:var(--mute);margin-left:6px}
+/* Menjajarkan angka nilai sensor berukuran besar dan satuannya pada garis dasar teks */
 .v{margin:0;line-height:1;display:flex;align-items:baseline;gap:6px}
+/* Mengatur angka pembacaan sensor berukuran besar, tebal, dan lebar angka seragam */
 .v b{font:800 clamp(72px,12vw,120px)/1 system-ui,-apple-system,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+/* Mengatur ukuran dan warna redup untuk satuan pengukuran sensor */
 .v span{font-size:24px;font-weight:500;color:var(--mute)}
+/* Mengatur teks status kondisi sensor agar tebal dan berwarna aksen kanal */
 .s{margin:2px 0 0;font-weight:700;font-size:20px;color:var(--ac)}
+/* Mengubah warna teks status menjadi merah saat level bahaya/waspada atau terjadi error sensor */
 .lv1 .s,.lv2 .s,.s.err{color:var(--err)}
+/* Mengecilkan ukuran dan membatasi lebar pesan error sensor agar tidak terlalu panjang */
 .s.err{font-size:15px;font-weight:600;max-width:34ch}
+/* Mengatur tampilan teks nilai terendah/tertinggi agar redup dengan tinggi minimum konsisten */
 .m{margin:4px 0 0;font-size:14px;color:var(--mute);min-height:21px}
+/* Meredupkan angka dan grafik saat koneksi ke ESP32 terputus agar terlihat bukan data terbaru */
 .stale .v,.stale .ch{opacity:.45}
+/* Mengatur wadah grafik sensor dengan posisi relatif dan tinggi 150px */
 .ch{position:relative;height:150px}
+/* Mengatur SVG grafik agar memenuhi lebar penuh dengan tinggi 120px */
 .ch svg{width:100%;height:120px;display:block;overflow:visible}
+/* Mengatur gaya garis kurva grafik dengan sudut membulat dan ketebalan garis konsisten */
 .ch path{fill:none;stroke:var(--ac);stroke-width:3;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+/* Mewarnai area zona aman pada grafik secara transparan sesuai warna aksen kanal */
 .ch rect{fill:var(--ac);opacity:.16}
+/* Menggambar garis putus-putus horizontal sebagai penanda batas ambang pada grafik */
 .ch line{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:6 5;vector-effect:non-scaling-stroke;opacity:.55}
+/* Menampilkan titik indikator bulat di ujung kanan garis grafik untuk nilai terbaru */
 .end{position:absolute;right:-6px;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--ac);border:2px solid var(--bg)}
+/* Menempatkan keterangan zona aman grafik di pojok kiri bawah */
 .cap{position:absolute;left:0;bottom:0;margin:0;font-size:13px;color:var(--mute)}
+/* Menyusun sumbu waktu grafik agar sejajar dengan kolom grafik */
 .ax{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:28px;padding-block:8px;color:var(--mute);font-size:13px}
+/* Menempatkan label waktu kiri dan kanan di kedua ujung sumbu grafik */
 .ax div{display:flex;justify-content:space-between}
+/* Memberi jarak padding vertikal untuk bagian informasi dan statistik */
 .set{padding-block:24px 4px}
+/* Mengatur indentasi dan ukuran huruf daftar batas penyimpanan buku */
 .lim{margin:10px 0 0;padding-left:18px;font-size:15px}
+/* Mengatur warna redup dan lebar maksimum paragraf di dalam bagian informasi */
 .set p{margin:0;color:var(--mute);font-size:14px;max-width:72ch}
+/* Menyusun kartu ringkasan statistik 24 jam dalam grid yang otomatis menyesuaikan kolom */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin:12px 0 8px}
+/* Memberi bingkai, sudut melengkung, dan padding pada setiap kartu statistik */
 .stat{border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+/* Mengatur gaya label kecil pada kartu statistik */
 .stat small{display:block;color:var(--mute);font-size:13px}
+/* Mengatur tampilan angka statistik agar tebal dan sejajar secara tabular */
 .stat b{display:block;font-size:20px;margin-top:2px;font-variant-numeric:tabular-nums}
+/* Menyusun tautan ekspor data dan log secara fleksibel dan terbungkus rapi */
 .stat-links{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:14px}
+/* Mengatur tampilan input teks untuk alamat IP ESP32 */
 input[type=text]{font:600 16px system-ui,-apple-system,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+/* Menghapus bullet daftar riwayat peringatan dan menyeragamkan lebar angka waktu */
 #log{margin:8px 0 0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+/* Memberi garis pemisah atas dan padding pada tiap entri riwayat peringatan */
 #log li{padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+/* Mengatur tata letak footer di bagian bawah halaman */
 footer{padding-block:22px 36px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;color:var(--mute);font-size:14px}
+/* Menghilangkan margin bawaan paragraf di footer */
 footer p{margin:0}
+/* Mengatur tampilan kotak indikator aktuator fisik (LED dan buzzer) pada rak */
 .act{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin:0 0 14px;padding:10px 16px;border:1px solid var(--line);font-size:14px;color:var(--mute)}
+/* Menebalkan teks judul pada kotak indikator aktuator */
 .act b{color:var(--ink)}
+/* Mendorong tombol senyapkan buzzer ke sisi kanan pada kotak indikator */
 .act .bt{margin-left:auto}
+/* Membentuk ikon bulatan indikator LED dan buzzer */
 .dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid var(--line);margin-right:6px;vertical-align:-2px}
+/* Mewarnai ikon bulatan saat LED merah, LED kuning, atau buzzer sedang aktif */
 .dot.r.on{background:#D93025;border-color:#D93025}.dot.y.on{background:#F2C54F;border-color:#F2C54F}.dot.b.on{background:var(--ink);border-color:var(--ink)}
+/* Mengubah grid kanal sensor dan sumbu menjadi satu kolom pada layar kecil (maksimal 720px) */
 @media (max-width:720px){.chan,.ax{grid-template-columns:1fr;gap:10px}.ax>span{display:none}.ch{height:140px}.act .bt{margin-left:0}}
+/* Menonaktifkan animasi transisi bila pengguna mengaktifkan preferensi kurangi gerakan */
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
+<!-- Bagian isi utama halaman dashboard -->
 <body>
+<!-- Header halaman berisi judul, status koneksi ESP32, dan pemilih tema tampilan -->
 <header class="in">
+  <!-- Menampilkan judul utama aplikasi dan teks status koneksi langsung -->
   <div><h1>Monitor rak buku</h1><p id="status" role="status" aria-live="polite"></p></div>
+  <!-- Kelompok tombol untuk memilih tema tampilan otomatis, terang, atau gelap -->
   <div class="seg" role="group" aria-label="Tema tampilan">
+    <!-- Tombol mode tema otomatis mengikuti pengaturan perangkat -->
     <button data-th="auto" aria-pressed="true">Otomatis</button>
+    <!-- Tombol untuk memaksa tampilan tema terang -->
     <button data-th="light" aria-pressed="false">Terang</button>
+    <!-- Tombol untuk memaksa tampilan tema gelap -->
     <button data-th="dark" aria-pressed="false">Gelap</button>
   </div>
 </header>
+<!-- Wadah bagian atas berisi banner koneksi terputus, ringkasan peringatan, dan indikator aktuator -->
 <div class="in"><div id="banner" role="alert" hidden><p id="btxt"></p><button id="retry" class="bt">Coba lagi</button></div>
+<!-- Kotak ringkasan peringatan aktif dan panel indikator LED/buzzer beserta tombol senyap -->
 <section id="alerts" aria-live="polite"></section><section id="act" class="act" hidden aria-live="polite"><b>Indikator rak</b><span><i class="dot r" id="a-r"></i>LED merah (kelembapan)</span><span><i class="dot y" id="a-y"></i>LED kuning (cahaya)</span><span><i class="dot b" id="a-b"></i>Buzzer (bahaya)</span><button id="muteBtn" class="bt" type="button">Senyapkan buzzer 1 jam</button></section></div>
+<!-- Wadah utama tempat kartu dan grafik sensor suhu, kelembapan, dan cahaya dibuat oleh JavaScript -->
 <main id="chans"></main>
+<!-- Keterangan sumbu waktu di bawah grafik sensor -->
 <div class="ax in"><span></span><div><span>2 menit lalu</span><span>sekarang</span></div></div>
 
+<!-- Bagian ringkasan statistik 24 jam dari server Flask (muncul jika endpoint /stats tersedia) -->
 <section id="statsBox" class="set in" hidden>
+  <!-- Subjudul bagian ringkasan 24 jam dan riwayat -->
   <h2 class="t2">Ringkasan 24 jam &amp; riwayat</h2>
+  <!-- Keterangan sumber penyimpanan data lokal di basis data SQLite -->
   <p>Tercatat di basis data lokal (<code>riwayat.db</code>) oleh server Flask.</p>
+  <!-- Grid kartu metrik statistik selama 24 jam terakhir -->
   <div class="stats">
+    <!-- Kartu durasi total kondisi di atas batas aman dalam 24 jam -->
     <div class="stat"><small>Di atas batas (24 jam)</small><b id="st-warn">0 jam 0 mnt</b></div>
+    <!-- Kartu durasi total kondisi bahaya dalam 24 jam -->
     <div class="stat"><small>Kondisi bahaya (24 jam)</small><b id="st-bad">0 jam 0 mnt</b></div>
+    <!-- Kartu jumlah sampel pembacaan yang tersimpan dalam 24 jam -->
     <div class="stat"><small>Sampel 24 jam</small><b id="st-cnt">0</b></div>
+    <!-- Kartu jumlah sampel buffer offline yang berhasil dipulihkan -->
     <div class="stat"><small>Buffer offline pulih</small><b id="st-buf">0</b></div>
+    <!-- Kartu jumlah data tidak valid yang ditolak oleh server -->
     <div class="stat"><small>Data salah ditolak</small><b id="st-rej">0</b></div>
   </div>
+  <!-- Daftar tautan untuk mengunduh CSV dan melihat log riwayat serta komunikasi -->
   <div class="stat-links">
+    <!-- Tautan unduh data riwayat sensor dalam format CSV -->
     <a href="/export.csv">Unduh riwayat CSV</a>
+    <!-- Tautan menuju halaman log data yang ditolak di tab baru -->
     <a href="/rejected" target="_blank">Lihat log data ditolak</a>
+    <!-- Tautan menuju data riwayat dalam format JSON di tab baru -->
     <a href="/riwayat" target="_blank">Lihat JSON riwayat</a>
+    <!-- Tautan menuju halaman log komunikasi dan handshake di tab baru -->
     <a href="/comm_log" target="_blank">Log komunikasi &amp; handshake</a>
+    <!-- Tautan unduh log komunikasi dalam format CSV -->
     <a href="/comm_log.csv">Unduh log komunikasi CSV</a>
   </div>
 </section>
 
+<!-- Bagian informasi standar batas aman penyimpanan buku -->
 <section class="set in">
+  <!-- Subjudul bagian batas penyimpanan buku -->
   <h2 class="t2">Batas penyimpanan buku</h2>
+  <!-- Paragraf rujukan standar batas penyimpanan beserta tautan halaman penjelasan -->
   <p>Batas ini tetap dan mengacu pada Library of Congress serta rujukan perpustakaan di Indonesia. <a href="/fyi">Baca penjelasan tiap kondisi</a>.</p>
+  <!-- Daftar ambang batas aman untuk suhu, kelembapan, dan cahaya -->
   <ul class="lim">
+    <!-- Keterangan batas suhu ideal dan batas yang masih dapat diterima -->
     <li>Suhu: ideal sampai 21 °C (LoC), dapat diterima sampai 24 °C (rujukan perpustakaan Indonesia)</li>
+    <!-- Keterangan batas aman dan batas bahaya kelembapan (diperbarui dinamis oleh JS) -->
     <li id="lim-h">Kelembapan: 30–55 %. Bahaya di bawah 30 % atau di atas 60 % (histeresis 2 %)</li>
+    <!-- Keterangan batas aman dan batas bahaya cahaya (diperbarui dinamis oleh JS) -->
     <li id="lim-l">Cahaya: aman sampai sekitar 50 lux (52,2 %), bahaya di atas sekitar 300 lux (76,0 %) pada skala logaritmik</li>
   </ul>
 </section>
 
+<!-- Bagian daftar riwayat perubahan status peringatan selama sesi berjalan -->
 <section class="set in">
+  <!-- Subjudul bagian riwayat peringatan -->
   <h2 class="t2">Riwayat peringatan</h2>
+  <!-- Daftar log kejadian peringatan yang diisi oleh JavaScript -->
   <ul id="log" aria-live="polite"></ul>
 </section>
 
+<!-- Bagian kaki halaman berisi form alamat IP ESP32 (mode file lokal) dan keterangan interval pembacaan -->
 <footer class="in">
+  <!-- Wadah input alamat ESP32 yang hanya muncul saat halaman dibuka via file:// -->
   <div id="addrBox" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <!-- Label untuk kotak input alamat IP ESP32 -->
     <label for="addr">Alamat ESP32</label>
+    <!-- Kotak input teks untuk memasukkan alamat IP atau URL ESP32 -->
     <input type="text" id="addr" placeholder="mis. 192.168.1.20" style="width:210px">
+    <!-- Tombol untuk menyimpan alamat ESP32 dan memulai koneksi -->
     <button id="conn" class="bt">Hubungkan</button>
   </div>
+  <!-- Informasi interval pengambilan data dari ESP32 -->
   <p>Data dibaca dari ESP32 (/data) setiap 2 detik.</p>
 </footer>
 
+<!-- Membuka blok skrip JavaScript untuk mengambil data sensor, menggambar grafik, dan memperbarui UI -->
 <script>
+// Fungsi helper singkat untuk mengambil elemen DOM berdasarkan id
 const $=id=>document.getElementById(id);
+// Konstanta jumlah titik riwayat grafik (N), lebar SVG (W), dan tinggi SVG (H)
 const N=60, W=600, H=120;
+// Fungsi pemformat angka desimal mengikuti format lokal Indonesia
 const fmt=(v,d)=>v.toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
+// Objek konfigurasi ambang batas aman dan bahaya untuk suhu, kelembapan, serta cahaya
 const S={tmax:21,tlim:24,hlo:30,hhi:55,hbahaya:60,l1:52.2,l2:76.0,lcal:true};
 
+// Daftar definisi kanal sensor: kunci, nama tampilan, nama sensor, satuan, rentang min/maks, dan jumlah desimal
 const CH=[
  {k:'t',name:'Suhu',sensor:'DHT22',unit:'°C',lo:0,hi:50,d:1},
  {k:'h',name:'Kelembapan',sensor:'DHT22',unit:'%',lo:0,hi:100,d:0},
  {k:'l',name:'Cahaya',sensor:'LDR',unit:'%',lo:0,hi:100,d:1}
 ];
+// Pesan bantuan ketika sensor DHT22 gagal terbaca
 const DHTMSG='DHT22 tidak terbaca. Periksa kabel data dan catu daya sensor, lalu nyalakan ulang ESP32.';
 
+// Fungsi untuk mengevaluasi level peringatan (0=aman, 1=waspada, 2=bahaya) dan teks status tiap sensor
 function evalv(k,v){
+  // Mengevaluasi pembacaan suhu terhadap batas diterima dan batas ideal
   if(k==='t')return v>S.tlim?{lv:1,tx:'Di atas batas '+fmt(S.tlim,0)+' °C'}:v>S.tmax?{lv:0,tx:'Dapat diterima'}:{lv:0,tx:'Sesuai'};
+  // Mengevaluasi pembacaan kelembapan terhadap batas kering, batas atas, dan batas bahaya jamur
   if(k==='h'){
+    // Mengembalikan status bahaya jika kelembapan di bawah batas minimum
     if(v<S.hlo)return {lv:2,tx:'Terlalu kering, risiko melengkung'};
+    // Mengembalikan status bahaya jika kelembapan melebihi ambang bahaya
     if(v>Math.max(S.hbahaya,S.hhi))return {lv:2,tx:'Risiko jamur dan melengkung'};
+    // Mengembalikan status waspada jika kelembapan di atas batas aman namun belum masuk batas bahaya
     if(v>S.hhi)return {lv:1,tx:'Di atas batas '+S.hhi+' %'};
+    // Mengembalikan status sesuai jika berada dalam rentang aman
     return {lv:0,tx:'Sesuai'};
   }
+  // Mengevaluasi pembacaan cahaya LDR terhadap ambang waspada (l1) dan ambang bahaya (l2)
   return v>S.l2?{lv:2,tx:'Terlalu terang, risiko menguning cepat'}:v>S.l1?{lv:1,tx:'Di atas batas penyimpanan'}:{lv:0,tx:'Aman'};
 }
+// Objek fungsi pembuat teks keterangan zona aman dan garis batas pada grafik tiap kanal
 const capOf={
+ // Keterangan batas suhu ideal dan garis putus-putus
  t:()=>'Ideal sampai '+fmt(S.tmax,0)+' °C · garis putus-putus: '+fmt(S.tlim,0)+' °C',
+ // Keterangan zona aman dan garis putus-putus kelembapan
  h:()=>'Zona aman: '+S.hlo+'–'+S.hhi+' % · garis putus-putus: '+S.hbahaya+' %',
+ // Keterangan batas aman cahaya sesuai status kalibrasi lux
  l:()=>S.lcal?'Aman sampai '+fmt(S.l1,1)+' % (±50 lux) · garis putus-putus: '+fmt(S.l2,1)+' % (±300 lux)':'Batas '+fmt(S.l1,1)+' % dan '+fmt(S.l2,1)+' % masih perkiraan, belum dikalibrasi ke lux'
 };
 
+// Menyimpan array riwayat nilai grafik serta nilai minimum dan maksimum tiap kanal selama sesi berjalan
 const hist={t:[],h:[],l:[]}, lim={t:[Infinity,-Infinity],h:[Infinity,-Infinity],l:[Infinity,-Infinity]};
+// Menyimpan level peringatan sebelumnya tiap kanal untuk mendeteksi perubahan status, serta daftar log kejadian
 const prevLv={t:0,h:0,l:0}, events=[];
+// Variabel status global: nilai sensor saat ini, mode tampilan, waktu sukses terakhir, status data masuk, hitungan gagal, kunci polling, URL API, ID perangkat, dan jumlah buffer
 let cur={t:21.5,h:54,l:25.0}, mode='loading', lastOk=null, got=false, fails=0, busy=false, API='', devId='', bufN=0;
+// Membatasi nilai v agar tetap berada di antara a dan b
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+// Mengonversi nilai pembacaan sensor menjadi koordinat vertikal Y pada area grafik SVG
 const yOf=(c,v)=>H-8-((clamp(v,c.lo,c.hi)-c.lo)/(c.hi-c.lo))*(H-16);
+// Mengambil waktu lokal saat ini dalam format jam Indonesia
 const clock=()=>new Date().toLocaleTimeString('id-ID');
+// Mencari objek definisi kanal di CH berdasarkan kunci k
 const byK=k=>CH.find(c=>c.k===k);
 
+// Membangun struktur HTML kartu pembacaan dan grafik SVG untuk seluruh kanal sensor ke dalam elemen #chans
 $('chans').innerHTML=CH.map(c=>`<section class="chan in ${c.k}" id="c-${c.k}">
  <div class="rd"><h2>${c.name}<small>${c.sensor}</small></h2>
   <p class="v"><b id="v-${c.k}">–</b><span>${c.unit}</span></p>
@@ -183,134 +330,228 @@ $('chans').innerHTML=CH.map(c=>`<section class="chan in ${c.k}" id="c-${c.k}">
   <i class="end" id="e-${c.k}" hidden></i><p class="cap" id="cap-${c.k}"></p></div>
 </section>`).join('');
 
+// Memperbarui posisi kotak zona aman, garis batas bahaya pada SVG, dan teks keterangan ambang batas
 function zones(){
+  // Mengambil konfigurasi ketiga kanal serta koordinat dasar bawah grafik
   const t=byK('t'),h=byK('h'),l=byK('l'),bot=H-8;
+  // Helper untuk mengatur beberapa atribut elemen DOM sekaligus
   const set=(id,o)=>{const e=$(id);for(const a in o)e.setAttribute(a,o[a]);};
+  // Mengatur area zona aman suhu dari nilai ideal hingga dasar grafik
   set('z-t',{y:yOf(t,S.tmax),height:bot-yOf(t,S.tmax)});
+  // Mengatur posisi garis batas suhu yang masih dapat diterima
   set('b-t',{y1:yOf(t,S.tlim),y2:yOf(t,S.tlim)});
+  // Mengatur area zona aman kelembapan antara batas bawah dan batas atas
   set('z-h',{y:yOf(h,S.hhi),height:Math.max(0,yOf(h,S.hlo)-yOf(h,S.hhi))});
+  // Menghitung koordinat Y garis bahaya kelembapan dan menerapkannya pada elemen garis
   const y60=yOf(h,Math.max(S.hbahaya,S.hhi)); set('b-h',{y1:y60,y2:y60});
+  // Mengatur area zona aman cahaya dari batas aman hingga dasar grafik
   set('z-l',{y:yOf(l,S.l1),height:bot-yOf(l,S.l1)});
+  // Mengatur posisi garis batas bahaya cahaya
   set('b-l',{y1:yOf(l,S.l2),y2:yOf(l,S.l2)});
+  // Memperbarui teks keterangan di bawah grafik untuk setiap kanal
   CH.forEach(c=>$('cap-'+c.k).textContent=capOf[c.k]());
+  // Memperbarui teks daftar batas kelembapan sesuai ambang aktif
   $('lim-h').textContent='Kelembapan: '+S.hlo+'–'+S.hhi+' %. Bahaya di bawah '+S.hlo+' % atau di atas '+S.hbahaya+' % (histeresis 2 %)';
+  // Memperbarui teks daftar batas cahaya sesuai ambang aktif
   $('lim-l').textContent='Cahaya: aman sampai sekitar 50 lux ('+fmt(S.l1,1)+' %), bahaya di atas sekitar 300 lux ('+fmt(S.l2,1)+' %) pada skala logaritmik';
 }
 
+// Menggambar jalur kurva SVG dan titik nilai terbaru untuk satu kanal sensor
 function draw(c){
+  // Mengambil riwayat nilai kanal dan menyiapkan string path d serta penanda pena
   const a=hist[c.k]; let d='', pen=false, last=null;
+  // Membentuk perintah path SVG (M untuk mulai, L untuk sambung) bagi tiap titik yang tidak null
   a.forEach((v,i)=>{
+    // Memutus garis jika ada sampel bernilai null
     if(v==null){pen=false;return}
+    // Menghitung koordinat X berdasar posisi urutan waktu dan Y berdasar nilai sensor
     const x=W-(a.length-1-i)*(W/(N-1)), y=yOf(c,v);
+    // Menambahkan segmen koordinat ke string path SVG dan mencatat Y terakhir
     d+=(pen?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)+' '; pen=true; last=y;
   });
+  // Menerapkan path kurva ke elemen SVG kanal
   $('p-'+c.k).setAttribute('d',d);
+  // Mengambil elemen titik indikator ujung kurva
   const e=$('e-'+c.k);
+  // Menyembunyikan titik ujung jika belum ada data atau masih dalam mode loading
   e.hidden=last==null||mode==='loading';
+  // Menempatkan titik ujung sejajar vertikal dengan nilai terakhir
   if(last!=null)e.style.top=last+'px';
 }
 
+// Memperbarui seluruh tampilan angka sensor, grafik, status koneksi, banner, kotak peringatan, dan log
 function render(){
+  // Memperbarui zona aman dan garis batas sebelum menggambar ulang data
   zones();
+  // Menentukan status data usang (offline) dan menyiapkan daftar peringatan aktif
   const stale=mode==='offline', active=[];
+  // Memperbarui tampilan tiap kartu kanal sensor
   CH.forEach(c=>{
+    // Mengambil referensi elemen DOM kartu kanal terkait
     const k=c.k, sec=$('c-'+k), s=$('s-'+k), m=$('m-'+k), v=$('v-'+k);
+    // Menandai apakah sensor DHT22 bermasalah pada kanal ini dan apakah kanal berstatus aktif
     const broken=mode==='dht'&&k!=='l', live=mode==='normal'||(mode==='dht'&&!broken);
+    // Mengevaluasi level kondisi nilai sensor saat ini
     const ev=evalv(k,cur[k]);
+    // Mengatur kelas pudar jika koneksi terputus
     sec.classList.toggle('stale',stale);
+    // Menghapus penanda kelas waspada dan bahaya sebelum dihitung ulang
     sec.classList.remove('lv1','lv2');
+    // Menghapus kelas error pada teks status sebelum dihitung ulang
     s.classList.remove('err');
+    // Menampilkan tanda tunggu jika masih menunggu pembacaan pertama
     if(mode==='loading'){v.textContent='–';s.textContent='Menunggu pembacaan pertama…';m.textContent='';}
+    // Menampilkan informasi belum ada data jika belum pernah menerima respons ESP32
     else if(!got){v.textContent='–';s.textContent='Tidak ada data dari ESP32';m.textContent='';}
+    // Menampilkan pesan perbaikan kabel/catu daya jika sensor DHT22 gagal terbaca
     else if(broken){v.textContent='–';s.textContent=DHTMSG;s.classList.add('err');m.textContent='';}
+    // Menampilkan angka pembacaan, status kondisi, serta nilai terendah/tertinggi
     else{
+      // Memformat dan menampilkan angka nilai sensor
       v.textContent=fmt(cur[k],c.d);
+      // Menambahkan awalan Bahaya atau Waspada jika kondisi di luar batas aman
       const pre=ev.lv===2?'Bahaya · ':ev.lv===1?'Waspada · ':'';
+      // Menampilkan teks status beserta keterangan nilai terakhir jika sedang offline
       s.textContent=pre+ev.tx+(stale?' (nilai terakhir)':'');
+      // Mengambil nilai minimum dan maksimum sesi ini untuk kanal terkait
       const [lo,hi]=lim[k];
+      // Menampilkan waktu pembaruan terakhir saat offline atau rentang min-maks sesi saat terhubung
       m.textContent=stale?'Tidak ada pembaruan sejak '+lastOk:'Terendah '+fmt(lo,c.d)+' · Tertinggi '+fmt(hi,c.d)+' sesi ini';
+      // Menandai kartu kanal dan memasukkan ke daftar peringatan aktif jika masih terhubung dan ada peringatan
       if(live&&ev.lv){sec.classList.add('lv'+ev.lv);active.push({c,ev});}
     }
+    // Menggambar ulang kurva grafik kanal
     draw(c);
   });
+  // Mengambil elemen status header, banner error, dan kotak peringatan
   const st=$('status'), b=$('banner'), al=$('alerts');
+  // Menampilkan banner hanya saat mode offline
   b.hidden=mode!=='offline';
+  // Menyorot kotak peringatan dengan garis merah jika ada peringatan aktif
   al.classList.toggle('on',active.length>0);
+  // Mengisi pesan kotak peringatan sesuai mode koneksi dan daftar peringatan aktif
   if(mode==='offline')al.innerHTML='<p>Peringatan dijeda karena tidak ada data terbaru dari ESP32.</p>';
   else if(mode==='loading')al.innerHTML='<p>Peringatan aktif setelah pembacaan pertama masuk.</p>';
   else if(active.length)al.innerHTML='<ul>'+active.map(({c,ev})=>`<li><b>${ev.lv===2?'Bahaya':'Waspada'}</b> · ${c.name} ${fmt(cur[c.k],c.d)} ${c.unit}: ${ev.tx}.</li>`).join('')+'</ul>';
   else al.innerHTML='<p>Semua pembacaan yang tersedia masih dalam batas penyimpanan buku.</p>';
+  // Menyusun teks info tambahan berupa ID node dan jumlah buffer offline yang tertunda
   const info=(devId?'Node '+devId+' · ':'')+(bufN>0?'buffer offline '+bufN+' sampel · ':'');
+  // Memperbarui teks status koneksi di header dan teks pesan di banner jika terputus
   if(mode==='loading')st.textContent='Menghubungkan ke ESP32…';
   else if(mode==='offline'){st.textContent='Terputus dari ESP32';$('btxt').textContent='Tidak ada data dari ESP32'+(lastOk?' sejak '+lastOk:'')+'. Pastikan ESP32 menyala dan satu jaringan WiFi dengan perangkat ini.';}
   else if(mode==='dht')st.textContent='Tersambung · '+info+'sensor DHT22 bermasalah, LDR normal';
   else st.textContent='Tersambung · '+info+'diperbarui '+lastOk;
+  // Memperbarui daftar riwayat peringatan di bagian bawah halaman
   $('log').innerHTML=events.length?events.map(e=>'<li>'+e+'</li>').join(''):'<li>Belum ada peringatan sejak halaman dibuka.</li>';
 }
 
+// Mencatat perubahan level peringatan ke dalam daftar riwayat kejadian (maksimal 6 entri terbaru)
 function track(k,v){
+  // Mengambil detail kanal, hasil evaluasi baru, dan level sebelumnya
   const c=byK(k), ev=evalv(k,v), p=prevLv[k];
+  // Menghentikan fungsi jika level peringatan belum berubah
   if(ev.lv===p)return;
+  // Mengambil stempel waktu saat perubahan terjadi
   const t=clock();
+  // Menambahkan catatan perubahan status ke awal array events
   events.unshift(ev.lv===0?`${t} · ${c.name}: kembali sesuai (${fmt(v,c.d)} ${c.unit})`
     :`${t} · ${c.name}: ${ev.lv===2?'bahaya':'waspada'}, ${ev.tx.toLowerCase()} (${fmt(v,c.d)} ${c.unit})`);
+  // Membatasi panjang daftar riwayat maksimal 6 item
   events.length=Math.min(events.length,6);
+  // Menyimpan level terbaru sebagai level sebelumnya untuk pembandingan berikutnya
   prevLv[k]=ev.lv;
 }
 
+// Memproses payload JSON yang diterima dari endpoint /data dan memperbarui state aplikasi
 function ingest(d){
+  // Mereset hitungan gagal dan menandai bahwa data pertama sudah pernah masuk
   fails=0; got=true;
+  // Memperbarui konfigurasi ambang batas dari payload jika tersedia
   if(typeof d.h_lo==='number')S.hlo=d.h_lo;
   if(typeof d.h_hi==='number')S.hhi=d.h_hi;
   if(typeof d.h_bahaya==='number')S.hbahaya=d.h_bahaya;
   if(typeof d.l50==='number'&&typeof d.l300==='number'){S.l1=d.l50;S.l2=d.l300;}
+  // Menyimpan status apakah sensor cahaya sudah dikalibrasi ke lux
   S.lcal=!!d.lcal;
+  // Menyimpan ID perangkat ESP32 jika dikirim dalam payload
   if(d.device_id)devId=d.device_id;
+  // Menyimpan jumlah sampel buffer offline jika tersedia
   bufN=(typeof d.buf_count==='number')?d.buf_count:0;
+  // Memetakan nilai sensor dari payload ke kunci kanal masing-masing
   const val={t:d.temp,h:d.hum,l:d.ldr};
+  // Memperbarui nilai terbaru, riwayat grafik, batas min/maks, dan pelacakan kejadian per kanal
   CH.forEach(c=>{
+    // Mengambil angka valid atau null jika sensor tidak mengirim angka
     const v=(typeof val[c.k]==='number')?val[c.k]:null;
+    // Memperbarui nilai terkini kanal bila valid
     if(v!=null)cur[c.k]=v;
+    // Memasukkan nilai baru ke riwayat grafik dan membuang titik terlama jika melebihi N
     hist[c.k].push(v); if(hist[c.k].length>N)hist[c.k].shift();
+    // Memperbarui nilai min/maks sesi dan memeriksa perubahan level peringatan jika nilai valid
     if(v!=null){lim[c.k][0]=Math.min(lim[c.k][0],v);lim[c.k][1]=Math.max(lim[c.k][1],v);track(c.k,v);}
   });
+  // Menampilkan dan memperbarui panel indikator LED serta buzzer jika status aktuator dikirim
   if(typeof d.led_merah==='boolean'){
+    // Menampilkan kotak indikator aktuator
     $('act').hidden=false;
+    // Mengatur nyala ikon LED merah, LED kuning, dan buzzer
     $('a-r').classList.toggle('on',d.led_merah);
     $('a-y').classList.toggle('on',d.led_kuning);
     $('a-b').classList.toggle('on',d.buzzer);
+    // Menyesuaikan teks dan atribut aksesibilitas tombol senyapkan buzzer
     $('muteBtn').textContent=d.buzzer_muted?'Aktifkan buzzer (sedang senyap)':'Senyapkan buzzer 1 jam';
     $('muteBtn').setAttribute('aria-pressed',d.buzzer_muted?'true':'false');
   }
+  // Mencatat waktu pembaruan terakhir yang berhasil
   lastOk=clock();
+  // Mengubah mode ke 'dht' bila suhu atau kelembapan null, atau 'normal' jika semua terbaca
   setMode(val.t==null||val.h==null?'dht':'normal');
 }
+// Mengubah mode tampilan aplikasi lalu merender ulang antarmuka
 function setMode(m){mode=m;render();}
+// Mengambil data sensor terbaru dari endpoint /data secara berkala dengan batas waktu 2,5 detik
 async function poll(){
+  // Mencegah permintaan ganda berjalan bersamaan
   if(busy)return; busy=true;
   try{
+    // Menghentikan permintaan jika dibuka lewat file:// dan alamat API belum diisi
     if(location.protocol==='file:'&&!API)throw 0;
+    // Menyiapkan AbortController untuk membatalkan fetch otomatis setelah 2500 ms
     const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),2500);
+    // Memanggil endpoint /data tanpa cache dengan sinyal timeout
     const r=await fetch(API+'/data',{cache:'no-store',signal:ctl.signal});
+    // Membersihkan timer timeout karena respons sudah tiba
     clearTimeout(to);
+    // Menganggap gagal jika status HTTP bukan 2xx
     if(!r.ok)throw 0;
+    // Mengurai JSON respons dan meneruskannya ke fungsi ingest
     ingest(await r.json());
   }catch(err){
+    // Menambah hitungan gagal dan beralih ke mode offline setelah 3 kali gagal beruntun
     fails++;
     if(fails>=3&&mode!=='offline')setMode('offline');
   }
+  // Membuka kunci polling agar panggilan berikutnya dapat berjalan
   busy=false;
 }
+// Mengubah durasi jam desimal menjadi format teks "X jam Y mnt"
 function fmtJam(j){
+  // Mengonversi jam ke menit bulat lalu memisahkan jam dan sisa menit
   const tot=Math.round((j||0)*60), h=Math.floor(tot/60), m=tot%60;
   return h+' jam '+m+' mnt';
 }
+// Mengambil ringkasan statistik 24 jam dari server Flask (/stats) jika tidak dibuka lewat file://
 async function pollStats(){
+  // Melewati pengambilan statistik ketika halaman dibuka langsung sebagai file lokal
   if(location.protocol==='file:')return;
   try{
+    // Meminta data JSON ringkasan statistik tanpa cache
     const r=await fetch('/stats',{cache:'no-store'});
+    // Menghentikan proses jika endpoint /stats tidak tersedia atau gagal
     if(!r.ok)return;
+    // Mengurai JSON hasil statistik
     const s=await r.json();
+    // Menampilkan bagian kotak statistik dan mengisi seluruh angka metrik 24 jam
     $('statsBox').hidden=false;
     $('st-warn').textContent=fmtJam(s.jam_di_atas_batas_24j);
     $('st-bad').textContent=fmtJam(s.jam_bahaya_24j);
@@ -319,44 +560,73 @@ async function pollStats(){
     $('st-rej').textContent=s.rejected_count??0;
   }catch(err){}
 }
+// Mengirim permintaan POST ke /mute untuk menyenyapkan atau mengaktifkan kembali buzzer saat tombol diklik
 $('muteBtn').addEventListener('click',async ()=>{
+  // Menonaktifkan tombol sementara selama permintaan dikirim
   const b=$('muteBtn'); b.disabled=true;
   try{
+    // Mengirim POST /mute lalu menyegarkan data jika berhasil
     const r=await fetch(API+'/mute',{method:'POST',cache:'no-store'});
     if(r.ok)await poll();
   }catch(err){}
+  // Mengaktifkan kembali tombol setelah selesai
   b.disabled=false;
 });
+// Menjalankan ulang pengambilan data secara manual saat tombol "Coba lagi" pada banner diklik
 $('retry').addEventListener('click',async e=>{
+  // Menonaktifkan tombol dan mengubah label selama mencoba menyambung ulang
   const b=e.target; b.disabled=true; b.textContent='Mencoba…';
+  // Mereset hitungan gagal lalu memanggil poll sekali
   fails=0; await poll();
+  // Mengembalikan tombol ke kondisi semula
   b.disabled=false; b.textContent='Coba lagi';
 });
+// Menampilkan kotak input alamat ESP32 jika dibuka via file://, atau menyembunyikannya jika disajikan dari server
 if(location.protocol==='file:'){
+  // Memuat alamat ESP32 yang tersimpan di localStorage jika ada
   try{API=localStorage.getItem('esp')||'';}catch(err){}
+  // Mengisi kotak input dengan alamat yang tersimpan
   $('addr').value=API;
 }else{$('addrBox').hidden=true;}
+// Menyimpan alamat ESP32 yang dimasukkan pengguna dan langsung mencoba mengambil data saat tombol Hubungkan diklik
 $('conn').addEventListener('click',()=>{
+  // Membaca nilai input dan berhenti jika kosong
   let v=$('addr').value.trim(); if(!v)return;
+  // Menambahkan awalan http:// bila pengguna belum menyertakan protokol
   if(!/^https?:\/\//.test(v))v='http://'+v;
+  // Menghapus garis miring di akhir URL
   API=v.replace(/\/$/,'');
+  // Menyimpan alamat API ke localStorage agar diingat saat halaman dimuat ulang
   try{localStorage.setItem('esp',API)}catch(err){}
+  // Mereset hitungan gagal dan memanggil poll segera
   fails=0; poll();
 });
 
+// Menerapkan tema pilihan pengguna (auto, light, dark) ke elemen root dan menyimpannya ke localStorage
 function applyTheme(t){
+  // Mengambil elemen root dokumen (html)
   const r=document.documentElement;
+  // Menghapus atribut data-theme jika mode otomatis, atau memasangnya untuk mode terang/gelap
   if(t==='auto')r.removeAttribute('data-theme'); else r.setAttribute('data-theme',t);
+  // Memperbarui status aria-pressed pada seluruh tombol pemilih tema
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===t));
+  // Menyimpan pilihan tema ke localStorage
   try{localStorage.setItem('tema',t)}catch(e){}
 }
+// Memasang event klik pada setiap tombol pemilih tema di header
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>applyTheme(b.dataset.th)));
+// Menerapkan tema tersimpan di localStorage saat halaman pertama kali dimuat
 try{const t=localStorage.getItem('tema'); if(t)applyTheme(t);}catch(e){}
 
+// Mengatur tampilan awal dalam mode loading
 setMode('loading');
+// Melakukan pengambilan data sensor pertama kali saat halaman dibuka
 poll();
+// Melakukan pengambilan data statistik pertama kali saat halaman dibuka
 pollStats();
+// Menjadwalkan pembaruan data sensor setiap 2 detik
 setInterval(poll,2000);
+// Menjadwalkan pembaruan statistik 24 jam setiap 10 detik
 setInterval(pollStats,10000);
 </script>
 </body>
